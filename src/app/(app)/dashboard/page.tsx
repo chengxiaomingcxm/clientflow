@@ -25,21 +25,24 @@ export default function DashboardPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Phase 2 &mdash; clients</h2>
+            <h2>Phase 3 &mdash; projects</h2>
           </CardTitle>
           <CardDescription>
-            Client management is available; projects, tasks and metrics come next.
+            Client and project management are available; tasks and dashboard metrics come next.
           </CardDescription>
         </CardHeader>
 
         <CardContent>
           <p className="text-muted-foreground">
             <Link href="/clients" className="underline underline-offset-4">
-              Go to your clients
+              Manage your clients
             </Link>{" "}
-            to list, add, edit or delete them. Project and task management arrive in Phases
-            3&ndash;4, and the dashboard metrics in Phase 5. Until then this page deliberately stays
-            empty.
+            or{" "}
+            <Link href="/projects" className="underline underline-offset-4">
+              track your projects
+            </Link>
+            . Task management and progress tracking arrive in Phase 4, and dashboard metrics in
+            Phase 5. Until then this page deliberately stays empty.
           </p>
         </CardContent>
       </Card>

@@ -4,10 +4,11 @@ ClientFlow is a lightweight CRM and project management application for freelance
 agencies. The core workflow is **User → Client → Project → Task → Dashboard**, with revenue
 tracking and dashboard analytics.
 
-> **Project status: Phase 2 (client management) is complete.**
+> **Project status: Phase 3 (project management) is complete.**
 > Email/password accounts, automatic profile creation, server-verified sessions, protected
-> routes and full client CRUD are implemented, each with unit, database and end-to-end
-> coverage. Project and task management arrive in Phases 3–4, the dashboard metrics in
+> routes, full client CRUD and full project CRUD (with client linkage, status filtering and
+> foreign-key delete protection) are implemented, each with unit, database and end-to-end
+> coverage. Task management and project progress arrive in Phase 4, dashboard metrics in
 > Phase 5, and demo mode plus polish in Phase 6.
 
 ## Tech stack
@@ -339,15 +340,17 @@ colour), so newly added components stay consistent with the existing primitives.
 | 0     | Architecture, tooling, database foundation, RLS, tests, CI            | **Done**    |
 | 1     | Authentication, profiles, protected routes                            | **Done**    |
 | 2     | Client management                                                     | **Done**    |
-| 3     | Project management                                                    | Not started |
+| 3     | Project management                                                    | **Done**    |
 | 4     | Task management and project progress                                  | Not started |
 | 5     | Dashboard and revenue calculations                                    | Not started |
 | 6     | Demo mode, responsiveness, accessibility, security review, deployment | Not started |
 
-Clients are complete: list, empty state, create, detail, edit, confirmed delete, validation,
+Clients and projects are complete: list, status filtering, empty states, create, detail, edit,
+confirmed delete, client-to-project linkage, friendly foreign-key delete protection, validation,
 pending and error states, tenant isolation, unit + database + end-to-end tests and a production
-build. Nothing from Phases 3–6 is implemented: there is no project or task CRUD UI, no dashboard
-metrics and no demo mode. `/dashboard` is deliberately an empty authenticated landing page.
+build. Nothing from Phases 4–6 is implemented: there is no task CRUD UI or progress calculation,
+no dashboard metrics and no demo mode. `/dashboard` is deliberately an empty authenticated
+landing page.
 
 ## Repository notes
 

@@ -4,11 +4,13 @@ import { notFound, redirect } from "next/navigation";
 
 import { AuthNotice } from "@/components/auth/auth-notice";
 import { DeleteClientForm } from "@/components/clients/delete-client-form";
+import { ProjectList } from "@/components/projects/project-list";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getClientById } from "@/lib/clients/queries";
+import { listProjects } from "@/lib/projects/queries";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -52,6 +54,7 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
   }
 
   const client = result.client;
+  const projectsResult = await listProjects(current.user.id, { clientId: client.id });
 
   return (
     <div className="space-y-8">
@@ -114,6 +117,38 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
           </div>
         </CardContent>
       </Card>
+
+      <section aria-labelledby="client-projects-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 id="client-projects-heading" className="text-xl font-semibold tracking-tight">
+              Projects
+            </h2>
+            <p className="text-sm text-muted-foreground">Projects associated with {client.name}.</p>
+          </div>
+
+          <Link
+            href={`/projects/new?clientId=${client.id}`}
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            New project
+          </Link>
+        </div>
+
+        {projectsResult.ok ? (
+          <ProjectList
+            projects={projectsResult.projects}
+            showClient={false}
+            newProjectHref={`/projects/new?clientId=${client.id}`}
+          />
+        ) : (
+          <AuthNotice
+            title="Projects are unavailable"
+            message={projectsResult.failure.message}
+            variant="destructive"
+          />
+        )}
+      </section>
     </div>
   );
 }

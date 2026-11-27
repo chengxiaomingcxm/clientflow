@@ -20,6 +20,7 @@
 export type ClientFailureCode =
   | "not_configured"
   | "not_found"
+  | "has_projects"
   | "invalid_input"
   | "session_expired"
   | "service_unavailable"
@@ -52,6 +53,8 @@ const MESSAGES: Record<ClientFailureCode, string> = {
   not_configured:
     "Client data is not available because Supabase is not configured for this environment. Copy .env.example to .env.local and add your Supabase project values.",
   not_found: "That client could not be found.",
+  has_projects:
+    "This client still has projects. Delete or reassign those projects before deleting the client.",
   invalid_input: "Those details were not accepted. Check the entries and try again.",
   session_expired: "Your session has expired. Please sign in again.",
   service_unavailable: "Client data is temporarily unavailable. Please try again in a moment.",
@@ -127,6 +130,10 @@ export function describeClientFailure(error: unknown, operation: ClientOperation
 
     if (NO_ROWS_CODES.has(code)) {
       return withDiagnostic("not_found");
+    }
+
+    if (code === "23503" && operation === "delete_client") {
+      return withDiagnostic("has_projects");
     }
 
     if (INVALID_INPUT_CODES.has(code)) {

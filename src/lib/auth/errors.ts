@@ -41,14 +41,19 @@ export type AuthOperation =
   | "confirm_session"
   | "load_user"
   | "update_profile"
-  // Authenticated operations outside the authentication domain (Phase 2 clients).
-  // The guard itself is domain-agnostic — it only verifies the session — and the
-  // operation name merely labels the sanitised log line.
+  // Authenticated operations outside the authentication domain (Phase 2 clients,
+  // Phase 3 projects). The guard itself is domain-agnostic — it only verifies
+  // the session — and the operation name merely labels the sanitised log line.
   | "list_clients"
   | "load_client"
   | "create_client"
   | "update_client"
-  | "delete_client";
+  | "delete_client"
+  | "list_projects"
+  | "load_project"
+  | "create_project"
+  | "update_project"
+  | "delete_project";
 
 export type AuthFailureDiagnostic = {
   operation: AuthOperation;

@@ -1,0 +1,37 @@
+import { PROJECT_STATUS_LABELS } from "@/lib/validation/projects";
+import { cn } from "@/lib/utils";
+import type { ProjectStatus } from "@/types/database";
+
+const STATUS_STYLES: Record<ProjectStatus, string> = {
+  planning:
+    "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200",
+  in_progress:
+    "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200",
+  on_hold:
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
+  completed:
+    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200",
+  cancelled:
+    "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200",
+};
+
+/** 展示项目状态的轻量徽章组件。 */
+export function ProjectStatusBadge({
+  status,
+  className,
+}: {
+  status: ProjectStatus;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        STATUS_STYLES[status],
+        className,
+      )}
+    >
+      {PROJECT_STATUS_LABELS[status]}
+    </span>
+  );
+}
