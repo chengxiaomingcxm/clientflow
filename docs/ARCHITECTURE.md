@@ -1,30 +1,50 @@
-# ClientFlow V1.0 — Architecture & Security Reference
+# ClientFlow V1.5 — Architecture & Security Reference
 
-This document summarizes the engineering architecture, multi-tenant data isolation model,
-authentication boundary, and verification strategy of **ClientFlow V1.0**.
+This document summarizes the engineering architecture, AI Brief-to-Project Intake guardrails,
+multi-tenant data isolation model, authentication boundary, and verification strategy of
+**ClientFlow V1.5**.
 
 ## System Overview
 
 ClientFlow follows a **server-first** Next.js App Router architecture backed by PostgreSQL
-(Supabase) with database-enforced Row Level Security (RLS). All tenant reads and writes are
-scoped to a server-verified session on both the application layer and the database layer.
+(Supabase) with database-enforced Row Level Security (RLS), extended with a server-only AI
+structured-output intake pipeline. All tenant reads and writes are scoped to a server-verified
+session on both the application layer and the database layer.
 
 ```mermaid
 flowchart TD
     Browser["Browser (React 19 / Next.js Client Components)"]
     Proxy["src/proxy.ts<br/>Cookie Session Refresh Only"]
     Layout["src/app/(app)/layout.tsx<br/>Server-Side Auth Gate (getUser)"]
-    Pages["App Router Server Components<br/>/dashboard · /clients · /projects · /tasks · /settings"]
+    Pages["App Router Server Components<br/>/dashboard · /ai-intake · /clients · /projects · /tasks · /settings"]
+    AI["AI Intake Service (server-only)<br/>Structured Outputs + Zod Guard + Rate Limit"]
     Actions["Server Actions + Zod Validation<br/>src/lib/*/actions.ts & validation/*.ts"]
     DAL["Owner-Scoped Data Access Layer<br/>src/lib/*/queries.ts"]
-    Demo["/demo Interactive Sandbox<br/>In-Memory State (Zero DB / RLS Bypass)"]
+    Demo["/demo Interactive Sandbox + /api/ai/demo-intake<br/>In-Memory State (Zero DB / RLS Bypass)"]
     DB["PostgreSQL (Supabase)<br/>RLS Policies · Composite Tenant FKs · Triggers"]
 
     Browser --> Proxy --> Layout --> Pages
     Browser --> Actions --> DAL --> DB
+    Actions --> AI
     Pages --> DAL
-    Browser --> Demo
+    Browser --> Demo --> AI
 ```
+
+## AI Brief-to-Project Intake Architecture
+
+The AI intake workflow (`src/lib/ai/*`, `src/lib/validation/ai-intake.ts`,
+`src/components/ai/ai-intake-workbench.tsx`) converts raw client emails or meeting notes into
+editable CRM records under strict security boundaries:
+
+| Concern | Implementation |
+| --- | --- |
+| Secret isolation | `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_TIMEOUT_MS` live exclusively in `src/lib/ai/config.ts` (`server-only`) |
+| Structured outputs | Requests OpenAI-compatible `response_format: { type: "json_schema", strict: true }` and falls back to `json_object` on HTTP 400 |
+| Prompt injection boundary | System prompt treats `<client_brief>...</client_brief>` strictly as untrusted data; output is re-validated via Zod |
+| Human-in-the-loop review | Proposals are never auto-committed; users edit client, project, tasks, and risks before explicit approval |
+| Tenant-safe persistence | `commitAiIntakeAction` verifies `requireAuthenticatedUser()`, re-validates via `aiIntakeCommitSchema`, and writes via owner-scoped DALs + RLS |
+| Public demo cost guard | `/api/ai/demo-intake` enforces sliding-window IP rate limiting (`src/lib/ai/rate-limit.ts`) and never touches PostgreSQL |
+| Graceful degradation | When `AI_API_KEY` is unset, transparently runs `parseBriefHeuristically` and displays a clear Sandbox badge |
 
 ## Project Structure
 

@@ -4,10 +4,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 /**
- * 公开首页（ClientFlow V1.0）。
+ * 公开首页（ClientFlow V1.5）。
  * 保持未登录可访问，提供登录、注册以及零门槛交互式 Demo 入口。
  */
 const featureHighlights = [
+  "AI Brief-to-Project Intake: convert unstructured client emails into clients, projects, tasks & scope risks",
   "Client directory with contact details, notes and linked project history",
   "Project management with status tracking, budgets, timelines and foreign-key safety",
   "Task management with priorities, quick status toggles and automatic project progress",
@@ -21,23 +22,23 @@ export default function Home() {
       <div className="w-full max-w-2xl space-y-8">
         <header className="space-y-3">
           <p className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
-            ClientFlow V1.0
+            ClientFlow V1.5 · AI-Assisted CRM
           </p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">ClientFlow</h1>
           <p className="text-base leading-7 text-muted-foreground">
             A lightweight CRM and project management platform for freelancers and small agencies:
-            manage clients, projects, tasks and revenue in one secure workspace.
+            turn raw client briefs into structured projects, tasks, and live revenue analytics.
           </p>
 
           <div className="flex flex-wrap gap-3 pt-2">
-            <Link href="/login" className={buttonVariants()}>
+            <Link href="/demo" className={buttonVariants()}>
+              Try live demo
+            </Link>
+            <Link href="/login" className={buttonVariants({ variant: "outline" })}>
               Sign in
             </Link>
-            <Link href="/register" className={buttonVariants({ variant: "outline" })}>
+            <Link href="/register" className={buttonVariants({ variant: "ghost" })}>
               Create account
-            </Link>
-            <Link href="/demo" className={buttonVariants({ variant: "ghost" })}>
-              Try live demo
             </Link>
           </div>
         </header>

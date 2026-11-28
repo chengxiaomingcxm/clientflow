@@ -22,4 +22,23 @@ test.describe("interactive demo mode", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("converts a client brief via AI Intake and updates demo dashboard pipeline", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    await page.goto("/demo");
+    await page.getByRole("button", { name: "AI Intake" }).click();
+
+    await page.getByRole("button", { name: /Generate Structured Plan/i }).click();
+    await expect(page.getByText(/Review & Edit Structured Proposal/i)).toBeVisible();
+
+    await page.getByRole("button", { name: /Approve & Add to Demo Workspace/i }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+    await expect(page.getByText("Pipeline: $41,600.00")).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
 });

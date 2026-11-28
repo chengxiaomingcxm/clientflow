@@ -58,7 +58,9 @@ export type AuthOperation =
   | "load_task"
   | "create_task"
   | "update_task"
-  | "delete_task";
+  | "delete_task"
+  | "ai_intake"
+  | "ai_intake_commit";
 
 export type AuthFailureDiagnostic = {
   operation: AuthOperation;

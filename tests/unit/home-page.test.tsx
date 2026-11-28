@@ -30,10 +30,11 @@ describe("landing page", () => {
     expect(screen.getByRole("link", { name: "Try live demo" })).toHaveAttribute("href", "/demo");
   });
 
-  it("lists the V1.0 feature highlights", () => {
+  it("lists the V1.5 feature highlights including AI intake", () => {
     render(<Home />);
 
-    expect(screen.getAllByRole("listitem")).toHaveLength(5);
+    expect(screen.getAllByRole("listitem")).toHaveLength(6);
+    expect(screen.getByText(/ai brief-to-project intake/i)).toBeInTheDocument();
     expect(screen.getByText(/owner-only policies on every table/i)).toBeInTheDocument();
   });
 });
