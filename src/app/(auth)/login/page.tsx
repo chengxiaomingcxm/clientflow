@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AuthNotice } from "@/components/auth/auth-notice";
@@ -60,6 +61,13 @@ export default async function LoginPage(props: PageProps<"/login">) {
         ) : null}
 
         <LoginForm nextPath={requestedNext ?? ""} />
+
+        <p className="border-t pt-4 text-center text-sm text-muted-foreground">
+          Just exploring?{" "}
+          <Link href="/demo" className="font-medium text-foreground underline underline-offset-4">
+            Try the interactive demo
+          </Link>
+        </p>
       </CardContent>
     </Card>
   );

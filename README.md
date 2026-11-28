@@ -4,11 +4,11 @@ ClientFlow is a lightweight CRM and project management application for freelance
 agencies. The core workflow is **User → Client → Project → Task → Dashboard**, with revenue
 tracking and dashboard analytics.
 
-> **Project status: Phase 5 (dashboard & revenue calculations) is complete.**
+> **Project status: ClientFlow V1.0 (Phases 0–6) is complete.**
 > Email/password accounts, automatic profile creation, server-verified sessions, protected
-> routes, full client/project/task CRUD, automatic project progress and dashboard revenue
-> analytics are implemented, each with unit, database and end-to-end coverage. Demo mode,
-> polish and deployment readiness arrive in Phase 6.
+> routes, full client/project/task CRUD, automatic project progress, dashboard revenue
+> analytics, interactive demo mode (`/demo`), loading/error states, accessibility and security
+> hardening are all implemented and verified.
 
 ## Tech stack
 
@@ -334,21 +334,29 @@ colour), so newly added components stay consistent with the existing primitives.
 
 ## Roadmap
 
-| Phase | Scope                                                                 | Status      |
-| ----- | --------------------------------------------------------------------- | ----------- |
-| 0     | Architecture, tooling, database foundation, RLS, tests, CI            | **Done**    |
-| 1     | Authentication, profiles, protected routes                            | **Done**    |
-| 2     | Client management                                                     | **Done**    |
-| 3     | Project management                                                    | **Done**    |
-| 4     | Task management and project progress                                  | **Done**    |
-| 5     | Dashboard and revenue calculations                                    | **Done**    |
-| 6     | Demo mode, responsiveness, accessibility, security review, deployment | Not started |
+| Phase | Scope                                                                 | Status   |
+| ----- | --------------------------------------------------------------------- | -------- |
+| 0     | Architecture, tooling, database foundation, RLS, tests, CI            | **Done** |
+| 1     | Authentication, profiles, protected routes                            | **Done** |
+| 2     | Client management                                                     | **Done** |
+| 3     | Project management                                                    | **Done** |
+| 4     | Task management and project progress                                  | **Done** |
+| 5     | Dashboard and revenue calculations                                    | **Done** |
+| 6     | Demo mode, responsiveness, accessibility, security review, deployment | **Done** |
 
-Clients, projects, tasks and the dashboard are complete: CRUD flows, status/priority filtering,
-quick task status toggling, automatic project progress calculation, revenue analytics (completed
-revenue and pipeline value), recent projects, upcoming deadlines, loading states, tenant
-isolation, unit + database + end-to-end tests and a production build. Demo mode, responsive and
-accessibility polish, final security review and deployment readiness arrive in Phase 6.
+## Demo mode & Deployment (Phase 6)
+
+- **Interactive demo (`/demo`)**: Visitors can explore sample clients, projects, tasks, live
+  progress bars and dashboard revenue metrics without creating an account. All changes stay in
+  browser memory and reset on reload — no database credentials or RLS bypasses are involved.
+- **Deploying to Vercel**:
+  1. Import the GitHub repository into Vercel.
+  2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Vercel Project Settings
+     → Environment Variables (never add `service_role` as a `NEXT_PUBLIC_*` variable).
+  3. In Supabase → **Authentication → URL Configuration**, set **Site URL** to your Vercel domain
+     (e.g. `https://your-app.vercel.app`) and add `https://your-app.vercel.app/auth/confirm` to
+     **Redirect URLs**.
+  4. Push all migrations from `supabase/migrations/` to your production Supabase project.
 
 ## Repository notes
 

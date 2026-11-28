@@ -3,17 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AppNav } from "@/components/layout/app-nav";
 import { DEFAULT_AUTHENTICATED_PATH, buildLoginPath } from "@/lib/auth/redirect";
 import { PATHNAME_HEADER } from "@/lib/auth/request-path";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
-
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/clients", label: "Clients" },
-  { href: "/projects", label: "Projects" },
-  { href: "/tasks", label: "Tasks" },
-  { href: "/settings", label: "Settings" },
-] as const;
 
 /**
  * Protected application shell.
@@ -56,24 +49,21 @@ function AuthenticatedShell({
 }) {
   return (
     <div className="flex flex-1 flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-2 focus:ring-ring"
+      >
+        Skip to main content
+      </a>
+
       <header className="border-b">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
             <Link href="/dashboard" className="font-semibold tracking-tight">
               ClientFlow
             </Link>
 
-            <nav aria-label="Main" className="flex items-center gap-4">
-              {NAV_ITEMS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="text-sm text-muted-foreground hover:text-foreground"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
+            <AppNav />
           </div>
 
           <div className="flex items-center gap-3">
@@ -85,7 +75,9 @@ function AuthenticatedShell({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">{children}</main>
+      <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+        {children}
+      </main>
     </div>
   );
 }

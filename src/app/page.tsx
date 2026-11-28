@@ -4,18 +4,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 /**
- * Public landing page.
- *
- * It stays unauthenticated on purpose: it is the entry point that offers sign-in
- * and registration. Anything that requires a session lives under the `(app)`
- * route group, which is gated on the server.
+ * 公开首页（ClientFlow V1.0）。
+ * 保持未登录可访问，提供登录、注册以及零门槛交互式 Demo 入口。
  */
-const implementedItems = [
-  "Email and password accounts with server-verified sessions",
-  "Profiles created automatically by a database trigger, not by the browser",
-  "Protected routes enforced on the server, never by client-side state",
-  "Row Level Security with owner-only policies on every table",
-  "Input validation shared by the browser form and the Server Action",
+const featureHighlights = [
+  "Client directory with contact details, notes and linked project history",
+  "Project management with status tracking, budgets, timelines and foreign-key safety",
+  "Task management with priorities, quick status toggles and automatic project progress",
+  "Dashboard analytics for completed revenue, pipeline value and upcoming deadlines",
+  "Row Level Security with owner-only policies on every table and server-verified sessions",
 ];
 
 export default function Home() {
@@ -28,8 +25,8 @@ export default function Home() {
           </p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">ClientFlow</h1>
           <p className="text-base leading-7 text-muted-foreground">
-            A lightweight CRM and project management app for freelancers and small agencies: keep
-            your clients, projects and tasks in one place.
+            A lightweight CRM and project management platform for freelancers and small agencies:
+            manage clients, projects, tasks and revenue in one secure workspace.
           </p>
 
           <div className="flex flex-wrap gap-3 pt-2">
@@ -39,22 +36,26 @@ export default function Home() {
             <Link href="/register" className={buttonVariants({ variant: "outline" })}>
               Create account
             </Link>
+            <Link href="/demo" className={buttonVariants({ variant: "ghost" })}>
+              Try live demo
+            </Link>
           </div>
         </header>
 
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Phase 1 &mdash; authentication and profiles</h2>
+              <h2>Everything you need from client to dashboard</h2>
             </CardTitle>
             <CardDescription>
-              Client, project and task management arrive in later phases.
+              User &rarr; Client &rarr; Project &rarr; Task &rarr; Dashboard, isolated per account
+              in PostgreSQL.
             </CardDescription>
           </CardHeader>
 
           <CardContent>
             <ul className="space-y-2">
-              {implementedItems.map((item) => (
+              {featureHighlights.map((item) => (
                 <li key={item} className="flex gap-2">
                   <span aria-hidden="true" className="text-muted-foreground">
                     &bull;
