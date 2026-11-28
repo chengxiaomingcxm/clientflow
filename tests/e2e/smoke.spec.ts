@@ -11,7 +11,9 @@ test("renders the ClientFlow landing page", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("ClientFlow");
-  await expect(page.getByRole("heading", { level: 2 })).toContainText("Phase 1");
+  await expect(page.getByRole("heading", { level: 2 })).toContainText(
+    /everything you need from client to dashboard/i,
+  );
   await expect(page).toHaveTitle(/ClientFlow/);
 });
 
