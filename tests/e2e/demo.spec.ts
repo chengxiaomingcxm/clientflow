@@ -41,4 +41,15 @@ test.describe("interactive demo mode", () => {
 
     expect(errors).toEqual([]);
   });
+
+  test("toggles between English and Simplified Chinese on /demo", async ({ page }) => {
+    await page.goto("/demo");
+
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+    await page.getByRole("button", { name: /Switch language to Simplified Chinese/i }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "仪表盘" })).toBeVisible();
+
+    await page.getByRole("button", { name: /Switch language to English/i }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  });
 });

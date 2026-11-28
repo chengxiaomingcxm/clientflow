@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { AiIntakeWorkbench, type AnalyzeHandlerResult } from "@/components/ai/ai-intake-workbench";
+import { useLocale } from "@/components/i18n/locale-provider";
+import { LocaleToggle } from "@/components/i18n/locale-toggle";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
 import { TaskPriorityBadge, TaskStatusBadge } from "@/components/tasks/task-badges";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -27,22 +29,27 @@ import type { AiByokOverride, AiIntakeCommitInput } from "@/lib/validation/ai-in
 
 type DemoTab = "dashboard" | "ai-intake" | "clients" | "projects" | "tasks";
 
-const TABS: { id: DemoTab; label: string; isAi?: boolean }[] = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "ai-intake", label: "AI Intake", isAi: true },
-  { id: "clients", label: "Clients" },
-  { id: "projects", label: "Projects" },
-  { id: "tasks", label: "Tasks" },
+const TABS: {
+  id: DemoTab;
+  labelKey: "dashboard" | "aiIntake" | "clients" | "projects" | "tasks";
+  isAi?: boolean;
+}[] = [
+  { id: "dashboard", labelKey: "dashboard" },
+  { id: "ai-intake", labelKey: "aiIntake", isAi: true },
+  { id: "clients", labelKey: "clients" },
+  { id: "projects", labelKey: "projects" },
+  { id: "tasks", labelKey: "tasks" },
 ];
 
 /**
- * 交互式 Demo 工作台（ClientFlow V1.5）。
+ * 交互式 Demo 工作台（ClientFlow V1.5，支持网页端 EN / 中文即时切换）。
  * 访客可在浏览器内存中：
- *  1) 体验 AI Brief-to-Project Intake，将客户需求一键转化为客户、项目与任务；
+ *  1) 体验 AI Brief-to-Project Intake（默认沙盒 / 可选 BYOK 自带 Key）；
  *  2) 切换任务完成状态，实时观察项目进度条与仪表盘 KPI 更新；
  * 数据完全隔离，刷新页面或点击 Reset sample data 即恢复初始演示状态。
  */
 export function DemoWorkspace() {
+  const { locale, messages } = useLocale();
   const [activeTab, setActiveTab] = useState<DemoTab>("dashboard");
   const [clients, setClients] = useState<DemoClient[]>(() => [...DEMO_CLIENTS]);
   const [projects, setProjects] = useState<DemoProject[]>(() => [...DEMO_PROJECTS]);
@@ -140,7 +147,9 @@ export function DemoWorkspace() {
     setProjects((current) => [newProject, ...current]);
     setTasks((current) => [...newTasks, ...current]);
     setIntakeSuccessNotice(
-      `Added "${newProject.name}" (${formatProjectValue(newProject.value)}) with ${newTasks.length} tasks to your live demo workspace.`,
+      locale === "zh"
+        ? `已添加「${newProject.name}」（${formatProjectValue(newProject.value)}）及 ${newTasks.length} 条交付任务到演示工作台。`
+        : `Added "${newProject.name}" (${formatProjectValue(newProject.value)}) with ${newTasks.length} tasks to your live demo workspace.`,
     );
     setActiveTab("dashboard");
 
@@ -152,15 +161,15 @@ export function DemoWorkspace() {
       <div className="border-b bg-muted/40">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-2.5 text-sm">
           <p className="text-muted-foreground">
-            <span className="font-medium text-foreground">Interactive demo mode</span> — explore
-            sample data &amp; AI project intake safely in your browser. Changes reset on reload.
+            <span className="font-medium text-foreground">{messages.demo.bannerTitle}</span> —{" "}
+            {messages.demo.bannerBody}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={resetDemo}>
-              Reset sample data
+              {messages.demo.resetSampleData}
             </Button>
             <Link href="/register" className={cn(buttonVariants({ size: "sm" }))}>
-              Create account
+              {messages.common.createAccount}
             </Link>
           </div>
         </div>
@@ -188,15 +197,18 @@ export function DemoWorkspace() {
                   )}
                 >
                   {tab.isAi ? <Sparkles className="size-3.5" aria-hidden="true" /> : null}
-                  {tab.label}
+                  {messages.nav[tab.labelKey]}
                 </button>
               ))}
             </nav>
           </div>
 
-          <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Sign in
-          </Link>
+          <div className="flex items-center gap-2">
+            <LocaleToggle />
+            <Link href="/login" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              {messages.common.signIn}
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -205,10 +217,10 @@ export function DemoWorkspace() {
           <div className="space-y-8">
             <header className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-2">
-                <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-                <p className="text-muted-foreground">
-                  Live revenue metrics, project progress and upcoming deadlines from sample data.
-                </p>
+                <h1 className="text-3xl font-semibold tracking-tight">
+                  {messages.demo.dashboardTitle}
+                </h1>
+                <p className="text-muted-foreground">{messages.demo.dashboardSubtitle}</p>
               </div>
               <Button
                 type="button"
@@ -217,37 +229,41 @@ export function DemoWorkspace() {
                 onClick={() => setActiveTab("ai-intake")}
               >
                 <Sparkles className="size-4" aria-hidden="true" />
-                Try AI Brief Intake
+                {messages.demo.tryAiBriefIntake}
               </Button>
             </header>
 
             {intakeSuccessNotice ? (
               <Alert role="status">
-                <AlertTitle>AI intake added to demo workspace</AlertTitle>
+                <AlertTitle>{messages.demo.intakeAddedTitle}</AlertTitle>
                 <AlertDescription>{intakeSuccessNotice}</AlertDescription>
               </Alert>
             ) : null}
 
             <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <MetricCard
-                label="Completed revenue"
+                label={messages.demo.completedRevenue}
                 value={formatProjectValue(metrics.completedRevenue)}
-                hint={`Pipeline: ${formatProjectValue(metrics.pipelineValue)}`}
+                hint={
+                  locale === "zh"
+                    ? `${messages.demo.pipelinePrefix}${formatProjectValue(metrics.pipelineValue)}`
+                    : `${messages.demo.pipelinePrefix} ${formatProjectValue(metrics.pipelineValue)}`
+                }
               />
               <MetricCard
-                label="Total clients"
+                label={messages.demo.totalClients}
                 value={String(metrics.totalClients)}
-                hint="Sample agency roster"
+                hint={messages.demo.sampleAgencyRoster}
               />
               <MetricCard
-                label="Active projects"
+                label={messages.demo.activeProjects}
                 value={String(metrics.activeProjects)}
-                hint="Planning, in progress & on hold"
+                hint={messages.demo.activeProjectsHint}
               />
               <MetricCard
-                label="Open tasks"
+                label={messages.demo.openTasks}
                 value={String(metrics.openTasks)}
-                hint="Toggle tasks below to watch this update"
+                hint={messages.demo.openTasksHint}
               />
             </section>
 
@@ -255,11 +271,9 @@ export function DemoWorkspace() {
               <Card>
                 <CardHeader>
                   <CardTitle>
-                    <h2>Recent projects</h2>
+                    <h2>{messages.demo.recentProjects}</h2>
                   </CardTitle>
-                  <CardDescription>
-                    Progress updates automatically from task status.
-                  </CardDescription>
+                  <CardDescription>{messages.demo.recentProjectsDesc}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ul className="divide-y">
@@ -281,8 +295,8 @@ export function DemoWorkspace() {
                             </span>
                             <p className="text-xs text-muted-foreground">
                               {project.progress.total === 0
-                                ? "No tasks"
-                                : `${project.progress.completed}/${project.progress.total} done`}
+                                ? messages.demo.noTasks
+                                : `${project.progress.completed}/${project.progress.total} ${messages.demo.doneSuffix}`}
                             </p>
                           </div>
                         </div>
@@ -295,9 +309,9 @@ export function DemoWorkspace() {
               <Card>
                 <CardHeader>
                   <CardTitle>
-                    <h2>Upcoming deadlines</h2>
+                    <h2>{messages.demo.upcomingDeadlines}</h2>
                   </CardTitle>
-                  <CardDescription>Open projects and tasks ordered by due date.</CardDescription>
+                  <CardDescription>{messages.demo.upcomingDeadlinesDesc}</CardDescription>
                 </CardHeader>
                 <CardContent>
                   <ul className="divide-y">
@@ -308,7 +322,9 @@ export function DemoWorkspace() {
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-medium">{item.title}</span>
                               <span className="rounded border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                {item.kind === "project" ? "Project" : "Task"}
+                                {item.kind === "project"
+                                  ? messages.demo.kindProject
+                                  : messages.demo.kindTask}
                               </span>
                             </div>
                             {item.subtitle ? (
@@ -321,7 +337,9 @@ export function DemoWorkspace() {
                               item.isOverdue ? "text-destructive" : "text-muted-foreground",
                             )}
                           >
-                            {item.isOverdue ? `Overdue · ${item.dueDate}` : `Due ${item.dueDate}`}
+                            {item.isOverdue
+                              ? `${messages.demo.overduePrefix} ${item.dueDate}`
+                              : `${messages.demo.duePrefix} ${item.dueDate}`}
                           </span>
                         </div>
                       </li>
@@ -344,8 +362,10 @@ export function DemoWorkspace() {
         {activeTab === "clients" ? (
           <div className="space-y-6">
             <header className="space-y-2">
-              <h1 className="text-3xl font-semibold tracking-tight">Clients</h1>
-              <p className="text-muted-foreground">Sample client directory.</p>
+              <h1 className="text-3xl font-semibold tracking-tight">
+                {messages.demo.clientsTitle}
+              </h1>
+              <p className="text-muted-foreground">{messages.demo.clientsSubtitle}</p>
             </header>
             <ul className="space-y-3">
               {clients.map((client) => (
@@ -367,10 +387,10 @@ export function DemoWorkspace() {
         {activeTab === "projects" ? (
           <div className="space-y-6">
             <header className="space-y-2">
-              <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
-              <p className="text-muted-foreground">
-                Sample projects with live progress calculated from demo tasks.
-              </p>
+              <h1 className="text-3xl font-semibold tracking-tight">
+                {messages.demo.projectsTitle}
+              </h1>
+              <p className="text-muted-foreground">{messages.demo.projectsSubtitle}</p>
             </header>
             <ul className="space-y-3">
               {projects.map((project) => {
@@ -387,7 +407,7 @@ export function DemoWorkspace() {
                         </div>
                         <p className="text-sm text-muted-foreground">
                           {project.clientName} · {formatProjectValue(project.value)} ·{" "}
-                          {`${progress.percentage}%`} done
+                          {`${progress.percentage}%`} {messages.demo.percentDoneSuffix}
                         </p>
                       </CardContent>
                     </Card>
@@ -401,11 +421,8 @@ export function DemoWorkspace() {
         {activeTab === "tasks" ? (
           <div className="space-y-6">
             <header className="space-y-2">
-              <h1 className="text-3xl font-semibold tracking-tight">Tasks</h1>
-              <p className="text-muted-foreground">
-                Click &ldquo;Mark done&rdquo; or &ldquo;Reopen&rdquo; to see live progress and
-                dashboard counts recalculate.
-              </p>
+              <h1 className="text-3xl font-semibold tracking-tight">{messages.demo.tasksTitle}</h1>
+              <p className="text-muted-foreground">{messages.demo.tasksSubtitle}</p>
             </header>
             <ul aria-label="Demo tasks" className="space-y-3">
               {tasks.map((task) => (
@@ -426,7 +443,7 @@ export function DemoWorkspace() {
                           <TaskPriorityBadge priority={task.priority} />
                         </div>
                         <p className="text-sm text-muted-foreground">
-                          {task.projectName} · Due {task.dueDate}
+                          {task.projectName} · {messages.demo.duePrefix} {task.dueDate}
                         </p>
                       </div>
 
@@ -436,7 +453,7 @@ export function DemoWorkspace() {
                         size="sm"
                         onClick={() => toggleTaskDone(task.id)}
                       >
-                        {task.status === "done" ? "Reopen" : "Mark done"}
+                        {task.status === "done" ? messages.demo.reopen : messages.demo.markDone}
                       </Button>
                     </CardContent>
                   </Card>

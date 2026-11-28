@@ -1,4 +1,6 @@
-import { PROJECT_STATUS_LABELS } from "@/lib/validation/projects";
+"use client";
+
+import { useLocale } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 import type { ProjectStatus } from "@/types/database";
 
@@ -15,7 +17,7 @@ const STATUS_STYLES: Record<ProjectStatus, string> = {
     "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200",
 };
 
-/** 展示项目状态的轻量徽章组件。 */
+/** 展示项目状态的轻量徽章组件（支持中英文切换）。 */
 export function ProjectStatusBadge({
   status,
   className,
@@ -23,6 +25,8 @@ export function ProjectStatusBadge({
   status: ProjectStatus;
   className?: string;
 }) {
+  const { messages } = useLocale();
+
   return (
     <span
       className={cn(
@@ -31,7 +35,7 @@ export function ProjectStatusBadge({
         className,
       )}
     >
-      {PROJECT_STATUS_LABELS[status]}
+      {messages.projectStatus[status]}
     </span>
   );
 }

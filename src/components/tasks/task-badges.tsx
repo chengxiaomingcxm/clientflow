@@ -1,4 +1,6 @@
-import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "@/lib/validation/tasks";
+"use client";
+
+import { useLocale } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 import type { TaskPriority, TaskStatus } from "@/types/database";
 
@@ -17,6 +19,8 @@ const PRIORITY_STYLES: Record<TaskPriority, string> = {
 };
 
 export function TaskStatusBadge({ status, className }: { status: TaskStatus; className?: string }) {
+  const { messages } = useLocale();
+
   return (
     <span
       className={cn(
@@ -25,7 +29,7 @@ export function TaskStatusBadge({ status, className }: { status: TaskStatus; cla
         className,
       )}
     >
-      {TASK_STATUS_LABELS[status]}
+      {messages.taskStatus[status]}
     </span>
   );
 }
@@ -37,6 +41,8 @@ export function TaskPriorityBadge({
   priority: TaskPriority;
   className?: string;
 }) {
+  const { messages } = useLocale();
+
   return (
     <span
       className={cn(
@@ -45,7 +51,7 @@ export function TaskPriorityBadge({
         className,
       )}
     >
-      {TASK_PRIORITY_LABELS[priority]}
+      {messages.taskPriority[priority]}
     </span>
   );
 }

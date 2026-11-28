@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { LocaleToggle } from "@/components/i18n/locale-toggle";
 import { AppNav } from "@/components/layout/app-nav";
 import { DEFAULT_AUTHENTICATED_PATH, buildLoginPath } from "@/lib/auth/redirect";
 import { PATHNAME_HEADER } from "@/lib/auth/request-path";
@@ -66,7 +67,8 @@ function AuthenticatedShell({
             <AppNav />
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LocaleToggle />
             <span className="hidden max-w-[16rem] truncate text-sm text-muted-foreground sm:inline">
               {user.email}
             </span>

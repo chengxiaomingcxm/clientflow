@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,12 +36,11 @@ import {
   type AiIntakeMeta,
   type AiIntakeProposal,
 } from "@/lib/validation/ai-intake";
-import { PROJECT_STATUS_LABELS } from "@/lib/validation/projects";
-import { TASK_PRIORITIES, TASK_PRIORITY_LABELS } from "@/lib/validation/tasks";
+import { TASK_PRIORITIES } from "@/lib/validation/tasks";
 import type { TaskPriority } from "@/types/database";
 
 /**
- * AI 需求立项与工作量拆解交互工作台（Human-in-the-Loop + BYOK）。
+ * AI 需求立项与工作量拆解交互工作台（Human-in-the-Loop + BYOK + 中英双语）。
  *
  * 复用场景：
  *  - `mode="demo"`：在 `/demo` 沙盒中调用 `/api/ai/demo-intake`，默认零成本沙盒运行，
@@ -145,6 +145,7 @@ export function AiIntakeWorkbench({
   onAnalyze,
   onCommit,
 }: AiIntakeWorkbenchProps) {
+  const { messages } = useLocale();
   const [brief, setBrief] = useState<string>(SAMPLE_BRIEFS[0].content);
   const [draft, setDraft] = useState<EditableDraft | null>(null);
   const [meta, setMeta] = useState<AiIntakeMeta | null>(null);
@@ -304,24 +305,20 @@ export function AiIntakeWorkbench({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-foreground">
             <Sparkles className="size-3.5" aria-hidden="true" />
-            AI Brief-to-Project Intake
+            {messages.ai.badgeIntake}
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
-            Zod-validated · Human-in-the-loop · BYOK ready
+            {messages.ai.badgeTrust}
           </span>
         </div>
-        <h1 className="text-3xl font-semibold tracking-tight">AI Project Intake</h1>
-        <p className="text-muted-foreground">
-          Paste any unstructured client email, inquiry, or meeting note. ClientFlow extracts a
-          structured client record, project estimate, prioritized tasks, and scope risks for your
-          review before saving.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.ai.pageTitle}</h1>
+        <p className="text-muted-foreground">{messages.ai.pageSubtitle}</p>
       </header>
 
       {errorMessage ? (
         <Alert variant="destructive" role="alert">
-          <AlertTitle>Unable to complete intake</AlertTitle>
+          <AlertTitle>{messages.ai.errorTitle}</AlertTitle>
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
       ) : null}
@@ -329,11 +326,9 @@ export function AiIntakeWorkbench({
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>1. Paste Client Brief</h2>
+            <h2>{messages.ai.step1Title}</h2>
           </CardTitle>
-          <CardDescription>
-            Choose a sample inquiry or paste your own text (English or Chinese).
-          </CardDescription>
+          <CardDescription>{messages.ai.step1Desc}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleAnalyze} className="space-y-4">
@@ -356,7 +351,7 @@ export function AiIntakeWorkbench({
 
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <Label htmlFor="ai-brief-input">Client brief / email / meeting notes</Label>
+                <Label htmlFor="ai-brief-input">{messages.ai.briefLabel}</Label>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {brief.length} / {AI_BRIEF_MAX_LENGTH}
                 </span>
@@ -367,7 +362,7 @@ export function AiIntakeWorkbench({
                 onChange={(event) => setBrief(event.target.value)}
                 rows={9}
                 maxLength={AI_BRIEF_MAX_LENGTH}
-                placeholder="Paste a client email, RFP summary, or discovery call notes..."
+                placeholder={messages.ai.briefPlaceholder}
                 required
               />
             </div>
@@ -378,19 +373,19 @@ export function AiIntakeWorkbench({
                   <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
                   <span className="font-medium">
                     {hasByokKey
-                      ? `BYOK active · ${activePreset.label} (${byokModel})`
-                      : "Use your own API key (BYOK · Optional)"}
+                      ? `${messages.ai.byokActivePrefix} · ${activePreset.label} (${byokModel})`
+                      : messages.ai.byokTitleOptional}
                   </span>
                   {!hasByokKey ? (
                     <span className="text-xs text-muted-foreground">
-                      Leave empty to run the free Sandbox Parser
+                      {messages.ai.byokSandboxHint}
                     </span>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-2">
                   {hasByokKey ? (
                     <Button type="button" variant="ghost" size="sm" onClick={handleClearByok}>
-                      Clear key
+                      {messages.ai.clearKey}
                     </Button>
                   ) : null}
                   <Button
@@ -402,12 +397,12 @@ export function AiIntakeWorkbench({
                   >
                     {byokOpen ? (
                       <>
-                        Hide key settings
+                        {messages.ai.hideKeySettings}
                         <ChevronUp className="size-4" aria-hidden="true" />
                       </>
                     ) : (
                       <>
-                        Configure API key
+                        {messages.ai.configureKey}
                         <ChevronDown className="size-4" aria-hidden="true" />
                       </>
                     )}
@@ -419,7 +414,7 @@ export function AiIntakeWorkbench({
                 <div className="mt-4 space-y-4 border-t pt-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="ai-byok-preset">Provider preset</Label>
+                      <Label htmlFor="ai-byok-preset">{messages.ai.providerPreset}</Label>
                       <select
                         id="ai-byok-preset"
                         value={byokPresetId}
@@ -437,7 +432,7 @@ export function AiIntakeWorkbench({
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="ai-byok-key">Your API key</Label>
+                      <Label htmlFor="ai-byok-key">{messages.ai.yourApiKey}</Label>
                       <Input
                         id="ai-byok-key"
                         type="password"
@@ -452,7 +447,7 @@ export function AiIntakeWorkbench({
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="ai-byok-base-url">API Base URL (HTTPS)</Label>
+                      <Label htmlFor="ai-byok-base-url">{messages.ai.baseUrlLabel}</Label>
                       <Input
                         id="ai-byok-base-url"
                         type="url"
@@ -465,7 +460,7 @@ export function AiIntakeWorkbench({
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="ai-byok-model">Model</Label>
+                      <Label htmlFor="ai-byok-model">{messages.ai.modelLabel}</Label>
                       <Input
                         id="ai-byok-model"
                         autoComplete="off"
@@ -479,29 +474,21 @@ export function AiIntakeWorkbench({
 
                   <p className="flex items-start gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
                     <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                    <span>
-                      Your key stays strictly in this browser tab&apos;s memory (never saved to
-                      localStorage, cookies, or database) and is forwarded over HTTPS solely for
-                      this request without server logging. Refreshing the page clears it
-                      immediately.
-                    </span>
+                    <span>{messages.ai.securityNotice}</span>
                   </p>
                 </div>
               ) : null}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-muted-foreground">
-                Nothing is written to your workspace until you review and approve the proposal
-                below.
-              </p>
+              <p className="text-xs text-muted-foreground">{messages.ai.noWriteHint}</p>
               <Button type="submit" disabled={isAnalyzing || brief.trim().length < 10}>
                 <Sparkles className="size-4" aria-hidden="true" />
                 {isAnalyzing
-                  ? "Analyzing brief..."
+                  ? messages.ai.analyzingBtn
                   : hasByokKey
-                    ? "Generate with Your API Key"
-                    : "Generate Structured Plan"}
+                    ? messages.ai.generateByokBtn
+                    : messages.ai.generateBtn}
               </Button>
             </div>
           </form>
@@ -514,7 +501,7 @@ export function AiIntakeWorkbench({
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>
-                  <h2>2. Review &amp; Edit Structured Proposal</h2>
+                  <h2>{messages.ai.step2Title}</h2>
                 </CardTitle>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span
@@ -527,16 +514,16 @@ export function AiIntakeWorkbench({
                   >
                     {meta.mode === "llm"
                       ? meta.keySource === "byok"
-                        ? `Live LLM (BYOK) · ${meta.model}`
-                        : `Live LLM · ${meta.model}`
-                      : `Sandbox Parser · ${meta.model}`}
+                        ? `${messages.ai.badgeLiveByok} · ${meta.model}`
+                        : `${messages.ai.badgeLive} · ${meta.model}`
+                      : `${messages.ai.badgeSandbox} · ${meta.model}`}
                   </span>
                   <span className="rounded-full border px-2 py-0.5 text-muted-foreground tabular-nums">
                     {meta.latencyMs}ms
                   </span>
                   {meta.usage ? (
                     <span className="rounded-full border px-2 py-0.5 text-muted-foreground tabular-nums">
-                      {meta.usage.totalTokens} tokens
+                      {meta.usage.totalTokens} {messages.ai.tokensSuffix}
                     </span>
                   ) : null}
                 </div>
@@ -554,7 +541,7 @@ export function AiIntakeWorkbench({
                 <div className="rounded-lg border p-4">
                   <div className="mb-2 flex items-center gap-2 text-sm font-medium">
                     <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" />
-                    Scope Assumptions
+                    {messages.ai.assumptionsTitle}
                   </div>
                   <ul className="space-y-1.5 text-sm text-muted-foreground">
                     {draft.assumptions.length > 0 ? (
@@ -565,7 +552,7 @@ export function AiIntakeWorkbench({
                         </li>
                       ))
                     ) : (
-                      <li>No extra assumptions flagged.</li>
+                      <li>{messages.ai.noAssumptions}</li>
                     )}
                   </ul>
                 </div>
@@ -573,7 +560,7 @@ export function AiIntakeWorkbench({
                 <div className="rounded-lg border p-4">
                   <div className="mb-2 flex items-center gap-2 text-sm font-medium">
                     <AlertTriangle className="size-4 text-amber-600" aria-hidden="true" />
-                    Commercial &amp; Delivery Risks
+                    {messages.ai.risksTitle}
                   </div>
                   <ul className="space-y-1.5 text-sm text-muted-foreground">
                     {draft.risks.length > 0 ? (
@@ -584,7 +571,7 @@ export function AiIntakeWorkbench({
                         </li>
                       ))
                     ) : (
-                      <li>No major commercial risks detected.</li>
+                      <li>{messages.ai.noRisks}</li>
                     )}
                   </ul>
                 </div>
@@ -596,18 +583,18 @@ export function AiIntakeWorkbench({
             <Card>
               <CardHeader>
                 <CardTitle>
-                  <h3>Client Profile</h3>
+                  <h3>{messages.ai.clientProfileTitle}</h3>
                 </CardTitle>
                 <CardDescription>
                   {mode === "workspace" && existingClients.length > 0
-                    ? "Attach to an existing client or create a new client record."
-                    : "Verify extracted client contact fields before saving."}
+                    ? messages.ai.clientProfileDescWorkspace
+                    : messages.ai.clientProfileDescDemo}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 {mode === "workspace" && existingClients.length > 0 ? (
                   <div className="space-y-1.5">
-                    <Label htmlFor="ai-existing-client">Client target</Label>
+                    <Label htmlFor="ai-existing-client">{messages.ai.clientTargetLabel}</Label>
                     <select
                       id="ai-existing-client"
                       value={draft.existingClientId}
@@ -618,7 +605,7 @@ export function AiIntakeWorkbench({
                       }
                       className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      <option value="">Create new client from proposal</option>
+                      <option value="">{messages.ai.createNewClientOption}</option>
                       {existingClients.map((client) => (
                         <option key={client.id} value={client.id}>
                           {client.name}
@@ -633,7 +620,7 @@ export function AiIntakeWorkbench({
                   <>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="ai-client-name">Client name</Label>
+                        <Label htmlFor="ai-client-name">{messages.ai.clientName}</Label>
                         <Input
                           id="ai-client-name"
                           value={draft.client.name}
@@ -651,7 +638,7 @@ export function AiIntakeWorkbench({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ai-client-company">Company</Label>
+                        <Label htmlFor="ai-client-company">{messages.ai.company}</Label>
                         <Input
                           id="ai-client-company"
                           value={draft.client.company}
@@ -671,7 +658,7 @@ export function AiIntakeWorkbench({
 
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="ai-client-email">Email</Label>
+                        <Label htmlFor="ai-client-email">{messages.ai.email}</Label>
                         <Input
                           id="ai-client-email"
                           type="email"
@@ -689,7 +676,7 @@ export function AiIntakeWorkbench({
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="ai-client-phone">Phone</Label>
+                        <Label htmlFor="ai-client-phone">{messages.ai.phone}</Label>
                         <Input
                           id="ai-client-phone"
                           value={draft.client.phone}
@@ -709,7 +696,7 @@ export function AiIntakeWorkbench({
                   </>
                 ) : (
                   <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                    The new project and tasks will be linked to the selected existing client.
+                    {messages.ai.existingClientLinkedNotice}
                   </p>
                 )}
               </CardContent>
@@ -718,15 +705,13 @@ export function AiIntakeWorkbench({
             <Card>
               <CardHeader>
                 <CardTitle>
-                  <h3>Project Scope &amp; Estimate</h3>
+                  <h3>{messages.ai.projectScopeTitle}</h3>
                 </CardTitle>
-                <CardDescription>
-                  Adjust budget, status, or delivery dates as needed.
-                </CardDescription>
+                <CardDescription>{messages.ai.projectScopeDesc}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="ai-project-name">Project name</Label>
+                  <Label htmlFor="ai-project-name">{messages.ai.projectName}</Label>
                   <Input
                     id="ai-project-name"
                     value={draft.project.name}
@@ -746,7 +731,7 @@ export function AiIntakeWorkbench({
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="ai-project-value">Estimated value (USD)</Label>
+                    <Label htmlFor="ai-project-value">{messages.ai.estimatedValue}</Label>
                     <Input
                       id="ai-project-value"
                       inputMode="decimal"
@@ -764,7 +749,7 @@ export function AiIntakeWorkbench({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="ai-project-status">Initial status</Label>
+                    <Label htmlFor="ai-project-status">{messages.ai.initialStatus}</Label>
                     <select
                       id="ai-project-status"
                       value={draft.project.status}
@@ -786,7 +771,7 @@ export function AiIntakeWorkbench({
                     >
                       {AI_INTAKE_PROJECT_STATUSES.map((status) => (
                         <option key={status} value={status}>
-                          {PROJECT_STATUS_LABELS[status]}
+                          {messages.projectStatus[status]}
                         </option>
                       ))}
                     </select>
@@ -795,7 +780,7 @@ export function AiIntakeWorkbench({
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="ai-project-start">Start date</Label>
+                    <Label htmlFor="ai-project-start">{messages.ai.startDate}</Label>
                     <Input
                       id="ai-project-start"
                       type="date"
@@ -813,7 +798,7 @@ export function AiIntakeWorkbench({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="ai-project-due">Due date</Label>
+                    <Label htmlFor="ai-project-due">{messages.ai.dueDate}</Label>
                     <Input
                       id="ai-project-due"
                       type="date"
@@ -840,11 +825,11 @@ export function AiIntakeWorkbench({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <CardTitle>
-                    <h3>Deliverable Tasks ({draft.tasks.length})</h3>
+                    <h3>
+                      {messages.ai.deliverableTasksTitle} ({draft.tasks.length})
+                    </h3>
                   </CardTitle>
-                  <CardDescription>
-                    Edit, prioritize, add, or remove tasks before approving creation.
-                  </CardDescription>
+                  <CardDescription>{messages.ai.deliverableTasksDesc}</CardDescription>
                 </div>
                 <Button
                   type="button"
@@ -854,7 +839,7 @@ export function AiIntakeWorkbench({
                   disabled={draft.tasks.length >= AI_PROPOSAL_MAX_TASKS}
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  Add task
+                  {messages.ai.addTask}
                 </Button>
               </div>
             </CardHeader>
@@ -865,20 +850,22 @@ export function AiIntakeWorkbench({
                   className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[1fr_130px_150px_auto] sm:items-end"
                 >
                   <div className="space-y-1">
-                    <Label htmlFor={`ai-task-title-${index}`}>Task {index + 1}</Label>
+                    <Label htmlFor={`ai-task-title-${index}`}>
+                      {messages.ai.taskPrefix} {index + 1}
+                    </Label>
                     <Input
                       id={`ai-task-title-${index}`}
                       value={task.title}
                       onChange={(event) =>
                         handleUpdateTask(task.key, { title: event.target.value })
                       }
-                      placeholder="Deliverable title"
+                      placeholder={messages.ai.taskTitlePlaceholder}
                       required
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor={`ai-task-priority-${index}`}>Priority</Label>
+                    <Label htmlFor={`ai-task-priority-${index}`}>{messages.ai.priorityLabel}</Label>
                     <select
                       id={`ai-task-priority-${index}`}
                       value={task.priority}
@@ -891,14 +878,14 @@ export function AiIntakeWorkbench({
                     >
                       {TASK_PRIORITIES.map((priority) => (
                         <option key={priority} value={priority}>
-                          {TASK_PRIORITY_LABELS[priority]}
+                          {messages.taskPriority[priority]}
                         </option>
                       ))}
                     </select>
                   </div>
 
                   <div className="space-y-1">
-                    <Label htmlFor={`ai-task-due-${index}`}>Due date</Label>
+                    <Label htmlFor={`ai-task-due-${index}`}>{messages.ai.dueDate}</Label>
                     <Input
                       id={`ai-task-due-${index}`}
                       type="date"
@@ -934,14 +921,14 @@ export function AiIntakeWorkbench({
                 setErrorMessage(null);
               }}
             >
-              Discard draft
+              {messages.ai.discardDraft}
             </Button>
             <Button type="submit" disabled={isCommitting}>
               {isCommitting
-                ? "Creating records..."
+                ? messages.ai.creatingBtn
                 : mode === "demo"
-                  ? "Approve & Add to Demo Workspace"
-                  : "Approve & Create in Workspace"}
+                  ? messages.ai.approveDemoBtn
+                  : messages.ai.approveWorkspaceBtn}
             </Button>
           </div>
         </form>
