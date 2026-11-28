@@ -8,7 +8,9 @@ import { createClient, getClientById } from "@/lib/clients/queries";
 import { createProject } from "@/lib/projects/queries";
 import { createTask } from "@/lib/tasks/queries";
 import {
+  aiByokOverrideSchema,
   aiIntakeCommitSchema,
+  type AiByokOverride,
   type AiIntakeCommitInput,
   type AiIntakeMeta,
   type AiIntakeProposal,
@@ -39,8 +41,11 @@ export type CommitAiIntakeActionResult = {
   message: string;
 };
 
-/** 鉴权后解析客户需求文本，返回可供人工复核的结构化立项方案。 */
-export async function analyzeClientBriefAction(brief: string): Promise<AnalyzeBriefActionResult> {
+/** 鉴权后解析客户需求文本（可选接受用户当次请求自带的 BYOK 密钥），返回结构化立项方案。 */
+export async function analyzeClientBriefAction(
+  brief: string,
+  byok?: AiByokOverride | null,
+): Promise<AnalyzeBriefActionResult> {
   const auth = await requireAuthenticatedUser("ai_intake");
   if (!auth.ok) {
     return {
@@ -49,7 +54,24 @@ export async function analyzeClientBriefAction(brief: string): Promise<AnalyzeBr
     };
   }
 
-  const result = await analyzeClientBrief({ brief }, { allowSandboxFallback: true });
+  let validatedByok: AiByokOverride | null = null;
+  if (byok && byok.apiKey.trim().length > 0) {
+    const parsedByok = aiByokOverrideSchema.safeParse(byok);
+    if (!parsedByok.success) {
+      return {
+        ok: false,
+        message:
+          parsedByok.error.issues[0]?.message ??
+          "Enter a valid API key, public HTTPS base URL, and model.",
+      };
+    }
+    validatedByok = parsedByok.data;
+  }
+
+  const result = await analyzeClientBrief(
+    { brief },
+    { allowSandboxFallback: true, byokOverride: validatedByok },
+  );
   if (!result.ok) {
     return {
       ok: false,

@@ -36,6 +36,15 @@
 - **OpenAI 兼容 Structured Outputs**：优先使用严格 `json_schema` 结构化输出，遇到仅支持 `json_object` 的第三方模型端点（如 DeepSeek、OpenRouter、Gemini 兼容接口或本地 Ollama）自动降级重试一次。
 - **Prompt Injection 防护与 Zod 二次校验**：将不可信客户文本隔离在 `<client_brief>` 数据边界中；模型输出在落库前必须经过与 PostgreSQL 约束完全对齐的 Zod Schema 严格清洗与二次校验，彻底剥离 `user_id` 等越权字段。
 - **可观测性、防刷限流与优雅降级**：透明展示运行模式、模型名、响应耗时与 Token 用量；服务端强制 `AbortController` 超时保护、安全错误脱敏（绝不泄露 API Key）以及公开 Demo 接口滑动窗口限流。未配置 `AI_API_KEY` 时自动回退至确定性本地沙盒解析器，保证 `/demo` 零门槛可用。
+- **支持客户自带密钥（BYOK）与 SSRF 防护**：访客无需部署代码，可在界面直接折叠展开 **Configure API key**，选用 OpenAI / DeepSeek / OpenRouter / Gemini 或自定义公网 HTTPS 模型地址实时测试。密钥仅驻留当前浏览器标签页内存（不写 `localStorage`、不写 Cookie、不入库、刷新即销毁），服务端透传不记日志，并拦截所有私有/环回/云元数据内网地址以防 SSRF。
+
+### 客户如何设置与使用 AI 需求立项（三种模式）
+
+| 使用模式                              | 适用场景                                     | 操作步骤                                                                                                                                                                                                                                                                    |
+| ------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. 免费沙盒体验（默认）**           | 零成本在线预览，不消耗任何 API 额度          | 打开 [`/demo`](https://clientflow-nine-xi.vercel.app/demo) → 点击 **AI Intake** → 选择内置样例或粘贴客户需求 → 点击 **Generate Structured Plan** 即可体验完整拆解与看板联动。                                                                                               |
+| **2. 在线使用自己的 API Key（BYOK）** | 客户想在线实测真实大模型效果（无需自己部署） | 在 `/demo` 或 `/ai-intake` 页面点击 **Configure API key** → 下拉选择服务商预设（`OpenAI`、`DeepSeek`、`OpenRouter`、`Google Gemini` 或自定义 HTTPS）→ 粘贴自己的 API Key → 点击 **Generate with Your API Key**。密钥仅保留在当前页面内存，刷新或点击 `Clear key` 即刻清除。 |
+| **3. 私有化部署配置全局密钥**         | 客户购买/自建部署后供团队长期使用            | 在本地 `.env.local` 或 Vercel 后台 **Project Settings → Environment Variables**（在 Vercel 顶部按 `F` 搜索 _Environment Variables_ 即可直达，注意不是 `Environments` 菜单）中配置 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（**切勿加 `NEXT_PUBLIC_` 前缀**）。               |
 
 ## 核心界面预览
 

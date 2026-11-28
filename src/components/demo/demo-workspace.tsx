@@ -23,7 +23,7 @@ import {
 import { formatProjectValue } from "@/lib/projects/form-state";
 import { calculateProjectProgress } from "@/lib/projects/progress";
 import { cn } from "@/lib/utils";
-import type { AiIntakeCommitInput } from "@/lib/validation/ai-intake";
+import type { AiByokOverride, AiIntakeCommitInput } from "@/lib/validation/ai-intake";
 
 type DemoTab = "dashboard" | "ai-intake" | "clients" | "projects" | "tasks";
 
@@ -75,11 +75,18 @@ export function DemoWorkspace() {
     setIntakeSuccessNotice(null);
   }
 
-  async function handleDemoAnalyze(brief: string): Promise<AnalyzeHandlerResult> {
+  async function handleDemoAnalyze(
+    brief: string,
+    byok: AiByokOverride | null,
+  ): Promise<AnalyzeHandlerResult> {
     const response = await fetch("/api/ai/demo-intake", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ brief, referenceDate: DEMO_TODAY }),
+      body: JSON.stringify({
+        brief,
+        referenceDate: DEMO_TODAY,
+        ...(byok ? { byok } : {}),
+      }),
     });
 
     const data = (await response.json()) as AnalyzeHandlerResult;

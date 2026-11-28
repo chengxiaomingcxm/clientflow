@@ -1,6 +1,17 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Plus, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  KeyRound,
+  Lock,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { useState, useTransition } from "react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -13,9 +24,13 @@ import { SAMPLE_BRIEFS } from "@/lib/ai/samples";
 import { cn } from "@/lib/utils";
 import {
   AI_BRIEF_MAX_LENGTH,
+  AI_BYOK_PRESETS,
   AI_INTAKE_PROJECT_STATUSES,
   AI_PROPOSAL_MAX_TASKS,
+  aiByokOverrideSchema,
   aiIntakeCommitSchema,
+  type AiByokOverride,
+  type AiByokPresetId,
   type AiIntakeCommitInput,
   type AiIntakeMeta,
   type AiIntakeProposal,
@@ -25,10 +40,11 @@ import { TASK_PRIORITIES, TASK_PRIORITY_LABELS } from "@/lib/validation/tasks";
 import type { TaskPriority } from "@/types/database";
 
 /**
- * AI 需求立项与工作量拆解交互工作台（Human-in-the-Loop）。
+ * AI 需求立项与工作量拆解交互工作台（Human-in-the-Loop + BYOK）。
  *
  * 复用场景：
- *  - `mode="demo"`：在 `/demo` 沙盒中调用 `/api/ai/demo-intake`，确认后直接写入内存 Demo 工作台；
+ *  - `mode="demo"`：在 `/demo` 沙盒中调用 `/api/ai/demo-intake`，默认零成本沙盒运行，
+ *    也支持客户通过 BYOK 折叠面板填入自己的 API Key 实时测试真实 LLM，确认后直接写入内存 Demo 工作台；
  *  - `mode="workspace"`：在受保护区 `/ai-intake` 中调用 Server Actions，确认后按当前租户 RLS 写入 PostgreSQL。
  */
 
@@ -119,7 +135,7 @@ function createDraftFromProposal(proposal: AiIntakeProposal): EditableDraft {
 export type AiIntakeWorkbenchProps = {
   mode: "demo" | "workspace";
   existingClients?: readonly ExistingClientOption[];
-  onAnalyze: (brief: string) => Promise<AnalyzeHandlerResult>;
+  onAnalyze: (brief: string, byok: AiByokOverride | null) => Promise<AnalyzeHandlerResult>;
   onCommit: (payload: AiIntakeCommitInput) => Promise<CommitHandlerResult | void>;
 };
 
@@ -136,13 +152,59 @@ export function AiIntakeWorkbench({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isCommitting, startCommitTransition] = useTransition();
 
+  // BYOK（Bring Your Own Key）状态仅保存在当前标签页内存中，绝不写入 localStorage / Cookie
+  const [byokOpen, setByokOpen] = useState(false);
+  const [byokPresetId, setByokPresetId] = useState<AiByokPresetId>(AI_BYOK_PRESETS[0].id);
+  const [byokApiKey, setByokApiKey] = useState("");
+  const [byokBaseUrl, setByokBaseUrl] = useState(AI_BYOK_PRESETS[0].baseUrl);
+  const [byokModel, setByokModel] = useState(AI_BYOK_PRESETS[0].defaultModel);
+
+  const activePreset =
+    AI_BYOK_PRESETS.find((preset) => preset.id === byokPresetId) ?? AI_BYOK_PRESETS[0];
+  const hasByokKey = byokApiKey.trim().length > 0;
+
+  function handlePresetChange(nextId: AiByokPresetId) {
+    setByokPresetId(nextId);
+    const preset = AI_BYOK_PRESETS.find((item) => item.id === nextId);
+    if (preset && nextId !== "custom") {
+      setByokBaseUrl(preset.baseUrl);
+      setByokModel(preset.defaultModel);
+    }
+    setErrorMessage(null);
+  }
+
+  function handleClearByok() {
+    setByokApiKey("");
+    setErrorMessage(null);
+  }
+
   async function handleAnalyze(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
+
+    let byokPayload: AiByokOverride | null = null;
+    if (hasByokKey) {
+      const parsedByok = aiByokOverrideSchema.safeParse({
+        apiKey: byokApiKey,
+        baseUrl: byokBaseUrl,
+        model: byokModel,
+      });
+
+      if (!parsedByok.success) {
+        setErrorMessage(
+          parsedByok.error.issues[0]?.message ??
+            "Check your API key, HTTPS base URL, and model name.",
+        );
+        return;
+      }
+
+      byokPayload = parsedByok.data;
+    }
+
     setIsAnalyzing(true);
 
     try {
-      const result = await onAnalyze(brief);
+      const result = await onAnalyze(brief, byokPayload);
       if (!result.ok) {
         setErrorMessage(result.message);
         return;
@@ -246,7 +308,7 @@ export function AiIntakeWorkbench({
           </span>
           <span className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground">
             <ShieldCheck className="size-3.5" aria-hidden="true" />
-            Zod-validated · Human-in-the-loop
+            Zod-validated · Human-in-the-loop · BYOK ready
           </span>
         </div>
         <h1 className="text-3xl font-semibold tracking-tight">AI Project Intake</h1>
@@ -310,6 +372,124 @@ export function AiIntakeWorkbench({
               />
             </div>
 
+            <div className="rounded-lg border bg-muted/20 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
+                  <span className="font-medium">
+                    {hasByokKey
+                      ? `BYOK active · ${activePreset.label} (${byokModel})`
+                      : "Use your own API key (BYOK · Optional)"}
+                  </span>
+                  {!hasByokKey ? (
+                    <span className="text-xs text-muted-foreground">
+                      Leave empty to run the free Sandbox Parser
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex items-center gap-2">
+                  {hasByokKey ? (
+                    <Button type="button" variant="ghost" size="sm" onClick={handleClearByok}>
+                      Clear key
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-expanded={byokOpen}
+                    onClick={() => setByokOpen((open) => !open)}
+                  >
+                    {byokOpen ? (
+                      <>
+                        Hide key settings
+                        <ChevronUp className="size-4" aria-hidden="true" />
+                      </>
+                    ) : (
+                      <>
+                        Configure API key
+                        <ChevronDown className="size-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              {byokOpen ? (
+                <div className="mt-4 space-y-4 border-t pt-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ai-byok-preset">Provider preset</Label>
+                      <select
+                        id="ai-byok-preset"
+                        value={byokPresetId}
+                        onChange={(event) =>
+                          handlePresetChange(event.target.value as AiByokPresetId)
+                        }
+                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                      >
+                        {AI_BYOK_PRESETS.map((preset) => (
+                          <option key={preset.id} value={preset.id}>
+                            {preset.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ai-byok-key">Your API key</Label>
+                      <Input
+                        id="ai-byok-key"
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={byokApiKey}
+                        onChange={(event) => setByokApiKey(event.target.value)}
+                        placeholder={activePreset.keyPlaceholder}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ai-byok-base-url">API Base URL (HTTPS)</Label>
+                      <Input
+                        id="ai-byok-base-url"
+                        type="url"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={byokBaseUrl}
+                        onChange={(event) => setByokBaseUrl(event.target.value)}
+                        placeholder="https://api.openai.com/v1"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ai-byok-model">Model</Label>
+                      <Input
+                        id="ai-byok-model"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={byokModel}
+                        onChange={(event) => setByokModel(event.target.value)}
+                        placeholder="gpt-4o-mini"
+                      />
+                    </div>
+                  </div>
+
+                  <p className="flex items-start gap-2 rounded-md border bg-background px-3 py-2 text-xs text-muted-foreground">
+                    <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      Your key stays strictly in this browser tab&apos;s memory (never saved to
+                      localStorage, cookies, or database) and is forwarded over HTTPS solely for
+                      this request without server logging. Refreshing the page clears it
+                      immediately.
+                    </span>
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-muted-foreground">
                 Nothing is written to your workspace until you review and approve the proposal
@@ -317,7 +497,11 @@ export function AiIntakeWorkbench({
               </p>
               <Button type="submit" disabled={isAnalyzing || brief.trim().length < 10}>
                 <Sparkles className="size-4" aria-hidden="true" />
-                {isAnalyzing ? "Analyzing brief..." : "Generate Structured Plan"}
+                {isAnalyzing
+                  ? "Analyzing brief..."
+                  : hasByokKey
+                    ? "Generate with Your API Key"
+                    : "Generate Structured Plan"}
               </Button>
             </div>
           </form>
@@ -342,7 +526,9 @@ export function AiIntakeWorkbench({
                     )}
                   >
                     {meta.mode === "llm"
-                      ? `Live LLM · ${meta.model}`
+                      ? meta.keySource === "byok"
+                        ? `Live LLM (BYOK) · ${meta.model}`
+                        : `Live LLM · ${meta.model}`
                       : `Sandbox Parser · ${meta.model}`}
                   </span>
                   <span className="rounded-full border px-2 py-0.5 text-muted-foreground tabular-nums">

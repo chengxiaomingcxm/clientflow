@@ -53,7 +53,8 @@ describe("analyzeClientBrief", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.meta.mode).toBe("sandbox");
-      expect(result.meta.notice).toMatch(/AI_API_KEY/);
+      expect(result.meta.keySource).toBe("sandbox");
+      expect(result.meta.notice).toMatch(/BYOK/i);
       expect(result.proposal.project.value).toBe(6000);
     }
   });
@@ -158,5 +159,63 @@ describe("analyzeClientBrief", () => {
     if (!result.ok) {
       expect(result.code).toBe("timeout");
     }
+  });
+
+  it("supports live BYOK requests without a server API key and keeps user keys private on 401", async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          model: "deepseek-chat",
+          choices: [{ message: { content: VALID_LLM_JSON } }],
+          usage: { prompt_tokens: 120, completion_tokens: 140, total_tokens: 260 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const byokResult = await analyzeClientBrief(
+      { brief: "Alex Morgan from Acme Corp wants a client portal for $15,000." },
+      {
+        providerConfig: null,
+        byokOverride: {
+          apiKey: "sk-customer-byok-secret",
+          baseUrl: "https://api.deepseek.com/v1",
+          model: "deepseek-chat",
+        },
+        fetchImpl: mockFetch,
+      },
+    );
+
+    expect(byokResult.ok).toBe(true);
+    if (byokResult.ok) {
+      expect(byokResult.meta.mode).toBe("llm");
+      expect(byokResult.meta.keySource).toBe("byok");
+      expect(byokResult.meta.model).toBe("deepseek-chat");
+    }
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const mock401 = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response("Unauthorized sk-customer-byok-secret", { status: 401 }));
+
+    const rejected = await analyzeClientBrief(
+      { brief: "Alex Morgan from Acme Corp wants a client portal for $15,000." },
+      {
+        providerConfig: null,
+        byokOverride: {
+          apiKey: "sk-customer-byok-secret",
+          baseUrl: "https://api.deepseek.com/v1",
+          model: "deepseek-chat",
+        },
+        fetchImpl: mock401,
+      },
+    );
+
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) {
+      expect(rejected.message).toMatch(/rejected by the selected provider/i);
+      expect(rejected.message).not.toContain("sk-customer-byok-secret");
+    }
+    errorSpy.mockRestore();
   });
 });

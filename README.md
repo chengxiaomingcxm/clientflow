@@ -54,6 +54,19 @@ Built as a **production AI workflow**, not a raw chat box:
   sliding-window rate limiting on the public `/api/ai/demo-intake` endpoint. When `AI_API_KEY`
   is unset, it transparently runs a deterministic local sandbox parser so `/demo` works out of
   the box.
+- **Bring Your Own Key (BYOK) with SSRF Protection** — Visitors and self-hosted users can test
+  live LLMs directly in the UI using their own OpenAI, DeepSeek, OpenRouter, Gemini, or custom
+  HTTPS key. Keys stay strictly in browser tab memory (never saved to `localStorage`, cookies,
+  or the database), are never logged on the server, and custom base URLs are checked against
+  private/loopback/metadata IP ranges to prevent SSRF.
+
+### How to Configure & Use AI Intake (3 Modes)
+
+| Mode                             | Best For                                               | Setup Steps                                                                                                                                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Free Sandbox (Default)**    | Instant public demo without spending tokens            | Open [`/demo`](https://clientflow-nine-xi.vercel.app/demo) → **AI Intake** → click a sample brief (or paste your own) → **Generate Structured Plan**. No API key needed.                                                                                              |
+| **2. Bring Your Own Key (BYOK)** | Testing live LLMs on the hosted demo with your own key | On `/demo` or `/ai-intake`, click **Configure API key** → choose a preset (`OpenAI`, `DeepSeek`, `OpenRouter`, `Google Gemini`, or custom HTTPS) → paste your API key → click **Generate with Your API Key**. Your key stays in tab memory only and clears on reload. |
+| **3. Self-Hosted Global Key**    | Agencies deploying their own private instance          | Set `AI_API_KEY` (plus optional `AI_BASE_URL` and `AI_MODEL`) in `.env.local` or in Vercel under **Project Settings → Environment Variables** (press `F` in Vercel to jump directly to _Environment Variables_; never prefix with `NEXT_PUBLIC_`).                    |
 
 ## Interface Preview
 

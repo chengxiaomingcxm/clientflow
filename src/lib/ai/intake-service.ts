@@ -4,7 +4,9 @@ import {
   AI_PROPOSAL_MAX_NOTES,
   AI_PROPOSAL_MAX_TASKS,
   aiBriefInputSchema,
+  aiByokOverrideSchema,
   aiIntakeProposalSchema,
+  type AiByokOverride,
   type AiIntakeMeta,
   type AiIntakeProposal,
 } from "@/lib/validation/ai-intake";
@@ -282,6 +284,8 @@ async function requestChatCompletion(
 export type AnalyzeBriefOptions = {
   /** 允许在未配置 `AI_API_KEY` 时回退到本地启发式解析器（默认 `true`）。 */
   allowSandboxFallback?: boolean;
+  /** 可选的用户自带 API Key（BYOK），仅在当次请求中使用，绝不持久化或打日志。 */
+  byokOverride?: AiByokOverride | null;
   /** 可选注入的 `fetch` 实现，便于单元测试稳定 Mock。 */
   fetchImpl?: typeof fetch;
   /** 可选覆盖配置，便于测试。 */
@@ -307,8 +311,37 @@ export async function analyzeClientBrief(
 
   const referenceDate = parsedInput.data.referenceDate ?? new Date().toISOString().slice(0, 10);
   const allowSandboxFallback = options.allowSandboxFallback ?? true;
-  const config =
-    options.providerConfig !== undefined ? options.providerConfig : getAiProviderConfig();
+
+  let config: AiProviderConfig | null = null;
+  let keySource: "byok" | "server" | "sandbox" = "sandbox";
+
+  if (options.byokOverride) {
+    const parsedByok = aiByokOverrideSchema.safeParse(options.byokOverride);
+    if (!parsedByok.success) {
+      const firstIssue =
+        parsedByok.error.issues[0]?.message ?? "Enter a valid API key, HTTPS base URL, and model.";
+      return {
+        ok: false,
+        code: "validation_error",
+        message: firstIssue,
+      };
+    }
+
+    config = {
+      apiKey: parsedByok.data.apiKey,
+      baseUrl: parsedByok.data.baseUrl,
+      model: parsedByok.data.model,
+      timeoutMs: 25_000,
+    };
+    keySource = "byok";
+  } else {
+    const serverConfig =
+      options.providerConfig !== undefined ? options.providerConfig : getAiProviderConfig();
+    if (serverConfig) {
+      config = serverConfig;
+      keySource = "server";
+    }
+  }
 
   const startedAt = Date.now();
 
@@ -317,7 +350,8 @@ export async function analyzeClientBrief(
       return {
         ok: false,
         code: "not_configured",
-        message: "AI provider is not configured. Set AI_API_KEY in your server environment.",
+        message:
+          "AI provider is not configured. Provide your own API key (BYOK) or set AI_API_KEY on the server.",
       };
     }
 
@@ -327,11 +361,12 @@ export async function analyzeClientBrief(
       proposal,
       meta: {
         mode: "sandbox",
+        keySource: "sandbox",
         model: "deterministic-intake-v1",
         latencyMs: Math.max(1, Date.now() - startedAt),
         usage: null,
         notice:
-          "Running in local sandbox parser mode (no AI_API_KEY set). Configure AI_API_KEY on the server to switch seamlessly to live LLM structured outputs.",
+          "Running in free Sandbox Parser mode (no API key required). Expand 'Use your own API key (BYOK)' above to test live LLM structured outputs with your own OpenAI, DeepSeek, OpenRouter, or Gemini key.",
       },
     };
   }
@@ -360,8 +395,16 @@ export async function analyzeClientBrief(
 
     if (!response.ok) {
       console.error(
-        `[clientflow:ai] intake_request failed status=${response.status} model=${config.model}`,
+        `[clientflow:ai] intake_request failed status=${response.status} source=${keySource} model=${config.model}`,
       );
+      if (keySource === "byok" && (response.status === 401 || response.status === 403)) {
+        return {
+          ok: false,
+          code: "upstream_error",
+          message:
+            "Your API key was rejected by the selected provider. Check your key, base URL, and model name.",
+        };
+      }
       return {
         ok: false,
         code: "upstream_error",
@@ -420,10 +463,14 @@ export async function analyzeClientBrief(
       proposal: validated.data,
       meta: {
         mode: "llm",
+        keySource,
         model: payload.model ?? config.model,
         latencyMs: Math.max(1, Date.now() - startedAt),
         usage,
-        notice: null,
+        notice:
+          keySource === "byok"
+            ? "Processed live with your BYOK API key (in-memory only; never stored or logged on the server)."
+            : null,
       },
     };
   } catch (error) {

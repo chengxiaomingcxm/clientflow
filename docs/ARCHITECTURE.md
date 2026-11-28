@@ -44,7 +44,8 @@ editable CRM records under strict security boundaries:
 | Human-in-the-loop review | Proposals are never auto-committed; users edit client, project, tasks, and risks before explicit approval |
 | Tenant-safe persistence | `commitAiIntakeAction` verifies `requireAuthenticatedUser()`, re-validates via `aiIntakeCommitSchema`, and writes via owner-scoped DALs + RLS |
 | Public demo cost guard | `/api/ai/demo-intake` enforces sliding-window IP rate limiting (`src/lib/ai/rate-limit.ts`) and never touches PostgreSQL |
-| Graceful degradation | When `AI_API_KEY` is unset, transparently runs `parseBriefHeuristically` and displays a clear Sandbox badge |
+| BYOK & SSRF defense | Optional client-supplied keys stay in browser tab memory only (never stored or logged); `isSafePublicHttpsBaseUrl` enforces public HTTPS and blocks localhost, private IPv4/IPv6, and cloud metadata endpoints (`169.254.169.254`) |
+| Graceful degradation | When neither BYOK nor `AI_API_KEY` is provided, transparently runs `parseBriefHeuristically` and displays a clear Sandbox badge |
 
 ## Project Structure
 

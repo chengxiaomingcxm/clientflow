@@ -49,6 +49,7 @@ describe("DemoWorkspace", () => {
           proposal: mockProposal,
           meta: {
             mode: "sandbox",
+            keySource: "sandbox",
             model: "deterministic-intake-v1",
             latencyMs: 5,
             usage: null,
@@ -79,5 +80,57 @@ describe("DemoWorkspace", () => {
     expect(
       screen.getAllByText(/Q1 Marketing Site & Pricing Page Redesign/i).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("allows visitors to configure BYOK provider presets and forwards the key on request", async () => {
+    const mockProposal = parseBriefHeuristically(SAMPLE_BRIEFS[0].content, DEMO_TODAY);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          proposal: mockProposal,
+          meta: {
+            mode: "llm",
+            keySource: "byok",
+            model: "deepseek-chat",
+            latencyMs: 420,
+            usage: { promptTokens: 100, completionTokens: 120, totalTokens: 220 },
+            notice: "Processed live with your BYOK API key.",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<DemoWorkspace />);
+
+    fireEvent.click(screen.getByRole("button", { name: "AI Intake" }));
+    fireEvent.click(screen.getByRole("button", { name: /Configure API key/i }));
+
+    fireEvent.change(screen.getByLabelText("Provider preset"), { target: { value: "deepseek" } });
+    expect(screen.getByLabelText("API Base URL (HTTPS)")).toHaveValue(
+      "https://api.deepseek.com/v1",
+    );
+    expect(screen.getByLabelText("Model")).toHaveValue("deepseek-chat");
+
+    fireEvent.change(screen.getByLabelText("Your API key"), {
+      target: { value: "sk-demo-visitor-key" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Generate with Your API Key/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Live LLM \(BYOK\) · deepseek-chat/i)).toBeInTheDocument();
+    });
+
+    const requestBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body));
+    expect(requestBody.byok).toEqual({
+      apiKey: "sk-demo-visitor-key",
+      baseUrl: "https://api.deepseek.com/v1",
+      model: "deepseek-chat",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear key" }));
+    expect(screen.getByLabelText("Your API key")).toHaveValue("");
   });
 });

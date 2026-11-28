@@ -2,14 +2,16 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { analyzeClientBrief } from "@/lib/ai/intake-service";
 import { checkDemoAiRateLimit } from "@/lib/ai/rate-limit";
+import { aiByokOverrideSchema, type AiByokOverride } from "@/lib/validation/ai-intake";
 
 /**
  * 公开 Demo 工作台调用的 AI 需求立项 API（`POST /api/ai/demo-intake`）。
  *
  * 特点：
  *  - 不触碰任何数据库表，不绕过 RLS；
- *  - 带滑动窗口速率限制，保护已配置 `AI_API_KEY` 时的 Token 成本；
- *  - 配置了 `AI_API_KEY` 时返回实时 LLM Structured Output，未配置时透明回退至确定性沙盒解析器。
+ *  - 带滑动窗口速率限制，防止滥用；
+ *  - 支持访客当次请求自带 API Key（BYOK）：强制公网 HTTPS（防 SSRF），用完即弃、不存储、不打日志；
+ *  - 未提供 BYOK 且服务端未配置 `AI_API_KEY` 时，透明回退至确定性本地沙盒解析器（零成本）。
  */
 
 function resolveClientIp(request: NextRequest): string {
@@ -50,7 +52,33 @@ export async function POST(request: NextRequest) {
   const brief = typeof record.brief === "string" ? record.brief : "";
   const referenceDate = typeof record.referenceDate === "string" ? record.referenceDate : undefined;
 
-  const result = await analyzeClientBrief({ brief, referenceDate }, { allowSandboxFallback: true });
+  let byokOverride: AiByokOverride | null = null;
+  if (record.byok !== undefined && record.byok !== null) {
+    const rawByok =
+      typeof record.byok === "object" ? (record.byok as Record<string, unknown>) : null;
+    const rawApiKey = typeof rawByok?.apiKey === "string" ? rawByok.apiKey.trim() : "";
+
+    if (rawApiKey.length > 0) {
+      const parsedByok = aiByokOverrideSchema.safeParse(rawByok);
+      if (!parsedByok.success) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message:
+              parsedByok.error.issues[0]?.message ??
+              "Enter a valid API key, public HTTPS base URL, and model.",
+          },
+          { status: 400 },
+        );
+      }
+      byokOverride = parsedByok.data;
+    }
+  }
+
+  const result = await analyzeClientBrief(
+    { brief, referenceDate },
+    { allowSandboxFallback: true, byokOverride },
+  );
 
   if (!result.ok) {
     const status = result.code === "validation_error" ? 400 : result.code === "timeout" ? 504 : 502;
