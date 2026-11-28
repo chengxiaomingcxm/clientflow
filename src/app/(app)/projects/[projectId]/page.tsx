@@ -4,13 +4,17 @@ import { notFound, redirect } from "next/navigation";
 
 import { AuthNotice } from "@/components/auth/auth-notice";
 import { DeleteProjectForm } from "@/components/projects/delete-project-form";
+import { ProjectProgressCard } from "@/components/projects/project-progress";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
+import { TaskList } from "@/components/tasks/task-list";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
 import { formatProjectValue } from "@/lib/projects/form-state";
+import { calculateProjectProgress } from "@/lib/projects/progress";
 import { getProjectById } from "@/lib/projects/queries";
+import { listTasks } from "@/lib/tasks/queries";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -50,6 +54,8 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
   }
 
   const project = result.project;
+  const tasksResult = await listTasks(current.user.id, { projectId: project.id });
+  const progress = tasksResult.ok ? calculateProjectProgress(tasksResult.tasks) : null;
 
   return (
     <div className="space-y-8">
@@ -135,6 +141,42 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
           </div>
         </CardContent>
       </Card>
+
+      {progress ? <ProjectProgressCard progress={progress} /> : null}
+
+      <section aria-labelledby="project-tasks-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 id="project-tasks-heading" className="text-xl font-semibold tracking-tight">
+              Tasks
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Action items contributing to this project&apos;s completion progress.
+            </p>
+          </div>
+
+          <Link
+            href={`/tasks/new?projectId=${project.id}`}
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            New task
+          </Link>
+        </div>
+
+        {tasksResult.ok ? (
+          <TaskList
+            tasks={tasksResult.tasks}
+            showProject={false}
+            newTaskHref={`/tasks/new?projectId=${project.id}`}
+          />
+        ) : (
+          <AuthNotice
+            title="Tasks are unavailable"
+            message={tasksResult.failure.message}
+            variant="destructive"
+          />
+        )}
+      </section>
     </div>
   );
 }

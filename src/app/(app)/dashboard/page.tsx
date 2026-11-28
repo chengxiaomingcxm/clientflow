@@ -25,10 +25,11 @@ export default function DashboardPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Phase 3 &mdash; projects</h2>
+            <h2>Phase 4 &mdash; tasks &amp; progress</h2>
           </CardTitle>
           <CardDescription>
-            Client and project management are available; tasks and dashboard metrics come next.
+            Client, project and task management with progress tracking are available; dashboard
+            metrics come next.
           </CardDescription>
         </CardHeader>
 
@@ -36,13 +37,17 @@ export default function DashboardPage() {
           <p className="text-muted-foreground">
             <Link href="/clients" className="underline underline-offset-4">
               Manage your clients
-            </Link>{" "}
-            or{" "}
+            </Link>
+            ,{" "}
             <Link href="/projects" className="underline underline-offset-4">
               track your projects
+            </Link>{" "}
+            or{" "}
+            <Link href="/tasks" className="underline underline-offset-4">
+              update your tasks
             </Link>
-            . Task management and progress tracking arrive in Phase 4, and dashboard metrics in
-            Phase 5. Until then this page deliberately stays empty.
+            . Dashboard metrics and revenue calculations arrive in Phase 5. Until then this page
+            deliberately stays empty.
           </p>
         </CardContent>
       </Card>
