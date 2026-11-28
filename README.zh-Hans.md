@@ -130,3 +130,12 @@ ClientFlow V1.5 可直接作为生产级底座，用于快速定制交付：
 - 咨询工作室、设计机构、软件外包团队的 AI 线索立项与项目交付管理系统
 - 需要将大模型结构化提取安全落地到多租户数据库（RLS）的轻量 SaaS MVP
 - 面向企业的“非结构化文档/需求提取 → 人工复核确认 → 自动入库”AI 业务工作台
+
+---
+
+## 定制开发与联系
+
+承接企业 AI 工作流、SaaS MVP 及内部管理系统定制开发：
+
+- **邮箱**：[blackcctv@icloud.com](mailto:blackcctv@icloud.com)
+- **Telegram**：[@XiaoMing_Cheng](https://t.me/XiaoMing_Cheng)

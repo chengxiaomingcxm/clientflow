@@ -166,3 +166,12 @@ ClientFlow V1.5 serves as a production-ready foundation that can be rapidly adap
 - AI-assisted CRMs, intake portals, and scoping workbenches for agencies & consulting studios
 - Multi-tenant SaaS MVPs combining LLM structured workflows with strict PostgreSQL RLS isolation
 - Custom business automation pipelines (brief/document extraction → human approval → database sync)
+
+---
+
+## Contact / Custom Development
+
+Available for freelance & custom development (AI workflows, SaaS MVPs, and internal business tools).
+
+- **Email**: [blackcctv@icloud.com](mailto:blackcctv@icloud.com)
+- **Telegram**: [@XiaoMing_Cheng](https://t.me/XiaoMing_Cheng)
