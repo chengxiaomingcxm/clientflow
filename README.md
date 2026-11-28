@@ -34,6 +34,8 @@ down vague requests into tasks, and reconciling pipeline revenue manually. Clien
   status toggles that immediately update project progress and dashboard metrics.
 - **Real-Time Revenue Dashboard** — Track completed revenue, active pipeline value, open
   workload, and overdue/upcoming deadlines at a glance.
+- **Bilingual Web UI (EN / 简体中文)** — Instant one-click language toggle persisted in the
+  browser across the landing page, interactive demo, AI intake workbench, and navigation.
 
 ## AI Brief-to-Project Intake (Human-in-the-Loop)
 
@@ -86,10 +88,10 @@ Built as a **production AI workflow**, not a raw chat box:
 - **Server-First Security Boundary** — Protected routes and AI Server Actions verify sessions
   server-side via `getUser()` with fail-closed redirects, shared Zod input validation,
   open-redirect protection, no account enumeration, and secret-key leak prevention.
-- **Full-Stack Automated Verification** — Backed by 38 Vitest unit/component test suites (292
-  passing tests covering CRM, auth, AI structured outputs, fallback, rate limiting & actions),
-  real PostgreSQL 17 RLS integration tests, Playwright E2E tests, and a 4-job GitHub Actions CI
-  pipeline.
+- **Full-Stack Automated Verification** — Backed by 39 Vitest unit/component test suites (297
+  passing tests covering CRM, auth, AI structured outputs, BYOK/SSRF guardrails, rate limiting,
+  actions & bilingual UI), real PostgreSQL 17 RLS integration tests, Playwright E2E tests, and a
+  4-job GitHub Actions CI pipeline.
 
 ```mermaid
 flowchart LR
@@ -104,14 +106,14 @@ For full database schema, AI security guardrails, route maps, and test architect
 
 ## Tech Stack
 
-| Layer           | Technology                                                                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework       | Next.js 16 (App Router), React 19, TypeScript                                                                                                |
-| AI Engineering  | OpenAI-compatible Structured Outputs (`json_schema` + `json_object` fallback), Zod validation, rate limiting, deterministic sandbox fallback |
-| Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons                                                                                                     |
-| Database & Auth | PostgreSQL (Supabase), `@supabase/ssr`, Row Level Security                                                                                   |
-| Testing         | Vitest (292 unit tests), PostgreSQL 17 RLS suite, Playwright E2E                                                                             |
-| Quality & CI    | ESLint (flat config), Prettier, TypeScript strict check, GitHub Actions                                                                      |
+| Layer           | Technology                                                                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Framework       | Next.js 16 (App Router), React 19, TypeScript                                                                                                          |
+| AI Engineering  | OpenAI-compatible Structured Outputs (`json_schema` + `json_object` fallback), BYOK + SSRF guardrails, Zod validation, rate limiting, sandbox fallback |
+| Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons, Bilingual EN/ZH UI                                                                                           |
+| Database & Auth | PostgreSQL (Supabase), `@supabase/ssr`, Row Level Security                                                                                             |
+| Testing         | Vitest (297 unit tests), PostgreSQL 17 RLS suite, Playwright E2E                                                                                       |
+| Quality & CI    | ESLint (flat config), Prettier, TypeScript strict check, GitHub Actions                                                                                |
 
 ## Quick Start
 

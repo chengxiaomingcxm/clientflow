@@ -24,6 +24,7 @@
 - **项目与预算管理（Projects）** —— 跟踪项目状态、合同金额与交付排期，进度百分比由下属任务完成情况自动计算。
 - **任务协同与状态切换（Tasks）** —— 按优先级和截止日期拆分交付项，一键标记完成即可实时刷新项目进度与仪表盘指标。
 - **实时营收与交付看板（Dashboard）** —— 一屏掌握已确认营收（Completed Revenue）、在途管线金额（Pipeline）、活跃项目与逾期/临期提醒。
+- **网页端一键中英切换（EN / 中文）** —— 首页、交互式演示、AI 需求立项与主导航均支持右上角即时切换语言并自动记忆偏好，兼顾国内与海外客户体验。
 
 ## AI 需求立项工作台（Human-in-the-Loop）
 
@@ -60,7 +61,7 @@
 
 - **数据库级多租户隔离**：`profiles`、`clients`、`projects`、`tasks` 四张核心表全部启用 PostgreSQL 行级安全策略（RLS）及复合租户外键约束；即便由 AI 工作流代用户写入数据，也严格受当前租户 Session 与数据库 RLS 双重约束。
 - **服务端优先的安全边界**：所有受保护页面和 AI Server Actions 均通过服务端 `getUser()` 校验会话，默认 fail-closed；内置防开放重定向、防账号枚举与环境变量防密钥泄露校验。
-- **全链路自动化测试与 CI**：包含 38 个单元测试与组件测试文件（292 个用例全绿，覆盖 CRM、鉴权、AI Structured Output、降级重试、限流与 Server Actions）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
+- **全链路自动化测试与 CI**：包含 39 个单元测试与组件测试文件（297 个用例全绿，覆盖 CRM、鉴权、AI Structured Output、BYOK/SSRF 防护、限流、Server Actions 与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
 
 ```mermaid
 flowchart LR
@@ -74,14 +75,14 @@ flowchart LR
 
 ## 技术栈
 
-| 模块          | 选型                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 全栈框架      | Next.js 16 (App Router)、React 19、TypeScript                                                                       |
-| AI 工程能力   | OpenAI 兼容 Structured Outputs（`json_schema` + `json_object` 自动回退）、Zod 强校验、滑动窗口限流、无 Key 沙盒降级 |
-| 样式与组件    | Tailwind CSS v4、shadcn/ui、Lucide Icons                                                                            |
-| 数据库与鉴权  | PostgreSQL (Supabase)、`@supabase/ssr`、Row Level Security (RLS)                                                    |
-| 自动化测试    | Vitest（292 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                                |
-| 工程质量与 CI | ESLint (Flat Config)、Prettier、TypeScript 严格类型检查、GitHub Actions                                             |
+| 模块          | 选型                                                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 全栈框架      | Next.js 16 (App Router)、React 19、TypeScript                                                                          |
+| AI 工程能力   | OpenAI 兼容 Structured Outputs（`json_schema` + `json_object` 自动回退）、BYOK + SSRF 防护、Zod 强校验、限流与沙盒降级 |
+| 样式与组件    | Tailwind CSS v4、shadcn/ui、Lucide Icons、网页端 EN/中文双语切换                                                       |
+| 数据库与鉴权  | PostgreSQL (Supabase)、`@supabase/ssr`、Row Level Security (RLS)                                                       |
+| 自动化测试    | Vitest（297 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                                   |
+| 工程质量与 CI | ESLint (Flat Config)、Prettier、TypeScript 严格类型检查、GitHub Actions                                                |
 
 ## 快速启动
 
