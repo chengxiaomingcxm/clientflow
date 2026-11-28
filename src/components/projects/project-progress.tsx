@@ -1,9 +1,17 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import type { ProjectProgress } from "@/lib/projects/progress";
 
 /**
  * 项目进度卡片（Phase 4）。
  * 正确处理 0 任务情况，不出现 NaN，并具备完整 ARIA progressbar 语义。
+ * 使用单一模板字符串渲染百分比，避免相邻双文本节点在浏览器自动翻译时出现更新不同步。
  */
 export function ProjectProgressCard({ progress }: { progress: ProjectProgress }) {
   const summary =
@@ -14,13 +22,13 @@ export function ProjectProgressCard({ progress }: { progress: ProjectProgress })
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <CardTitle>
-            <h2>Project progress</h2>
-          </CardTitle>
-          <span className="text-2xl font-semibold tabular-nums">{progress.percentage}%</span>
-        </div>
+        <CardTitle>
+          <h2>Project progress</h2>
+        </CardTitle>
         <CardDescription>{summary}</CardDescription>
+        <CardAction>
+          <span className="text-2xl font-semibold tabular-nums">{`${progress.percentage}%`}</span>
+        </CardAction>
       </CardHeader>
 
       <CardContent>

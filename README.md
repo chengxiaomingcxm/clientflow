@@ -4,11 +4,11 @@ ClientFlow is a lightweight CRM and project management application for freelance
 agencies. The core workflow is **User → Client → Project → Task → Dashboard**, with revenue
 tracking and dashboard analytics.
 
-> **Project status: Phase 4 (task management & project progress) is complete.**
+> **Project status: Phase 5 (dashboard & revenue calculations) is complete.**
 > Email/password accounts, automatic profile creation, server-verified sessions, protected
-> routes, full client CRUD, project CRUD, task CRUD and automatic project progress calculation
-> are implemented, each with unit, database and end-to-end coverage. Dashboard metrics arrive in
-> Phase 5, and demo mode plus polish in Phase 6.
+> routes, full client/project/task CRUD, automatic project progress and dashboard revenue
+> analytics are implemented, each with unit, database and end-to-end coverage. Demo mode,
+> polish and deployment readiness arrive in Phase 6.
 
 ## Tech stack
 
@@ -341,14 +341,14 @@ colour), so newly added components stay consistent with the existing primitives.
 | 2     | Client management                                                     | **Done**    |
 | 3     | Project management                                                    | **Done**    |
 | 4     | Task management and project progress                                  | **Done**    |
-| 5     | Dashboard and revenue calculations                                    | Not started |
+| 5     | Dashboard and revenue calculations                                    | **Done**    |
 | 6     | Demo mode, responsiveness, accessibility, security review, deployment | Not started |
 
-Clients, projects and tasks are complete: CRUD flows, status/priority filtering, quick status
-toggling, automatic project progress calculation (including zero-task handling), foreign-key
-delete protection, tenant isolation, unit + database + end-to-end tests and a production build.
-Nothing from Phases 5–6 is implemented: there are no dashboard metrics and no demo mode.
-`/dashboard` is deliberately an empty authenticated landing page.
+Clients, projects, tasks and the dashboard are complete: CRUD flows, status/priority filtering,
+quick task status toggling, automatic project progress calculation, revenue analytics (completed
+revenue and pipeline value), recent projects, upcoming deadlines, loading states, tenant
+isolation, unit + database + end-to-end tests and a production build. Demo mode, responsive and
+accessibility polish, final security review and deployment readiness arrive in Phase 6.
 
 ## Repository notes
 
