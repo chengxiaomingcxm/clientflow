@@ -173,5 +173,4 @@ ClientFlow V1.5 serves as a production-ready foundation that can be rapidly adap
 
 Available for freelance & custom development (AI workflows, SaaS MVPs, and internal business tools).
 
-- **Email**: [blackcctv@icloud.com](mailto:blackcctv@icloud.com)
-- **Telegram**: [@XiaoMing_Cheng](https://t.me/XiaoMing_Cheng)
+- **Upwork**: [Hire me on Upwork](https://www.upwork.com/freelancers/~01e79ad52fe73d607e)
