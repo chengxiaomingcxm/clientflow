@@ -4,7 +4,7 @@
 > **客户档案 → 项目报价 → 交付任务 → 实时营收看板**。
 
 <p align="center">
-  <a href="https://clientflow-nine-xi.vercel.app/demo"><strong>🚀 在线免登录体验 Demo + AI 需求立项</strong></a>
+  <a href="https://clientflow.chengxiaoming.dev/demo"><strong>🚀 在线免登录体验 Demo + AI 需求立项</strong></a>
   &nbsp;·&nbsp;
   <a href="README.md"><strong>English</strong></a>
   &nbsp;·&nbsp;
@@ -43,7 +43,7 @@
 
 | 使用模式                              | 适用场景                                     | 操作步骤                                                                                                                                                                                                                                                                    |
 | ------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. 免费沙盒体验（默认）**           | 零成本在线预览，不消耗任何 API 额度          | 打开 [`/demo`](https://clientflow-nine-xi.vercel.app/demo) → 点击 **AI Intake** → 选择内置样例或粘贴客户需求 → 点击 **Generate Structured Plan** 即可体验完整拆解与看板联动。                                                                                               |
+| **1. 免费沙盒体验（默认）**           | 零成本在线预览，不消耗任何 API 额度          | 打开 [`/demo`](https://clientflow.chengxiaoming.dev/demo) → 点击 **AI Intake** → 选择内置样例或粘贴客户需求 → 点击 **Generate Structured Plan** 即可体验完整拆解与看板联动。                                                                                               |
 | **2. 在线使用自己的 API Key（BYOK）** | 客户想在线实测真实大模型效果（无需自己部署） | 在 `/demo` 或 `/ai-intake` 页面点击 **Configure API key** → 下拉选择服务商预设（`OpenAI`、`DeepSeek`、`OpenRouter`、`Google Gemini` 或自定义 HTTPS）→ 粘贴自己的 API Key → 点击 **Generate with Your API Key**。密钥仅保留在当前页面内存，刷新或点击 `Clear key` 即刻清除。 |
 | **3. 私有化部署配置全局密钥**         | 客户购买/自建部署后供团队长期使用            | 在本地 `.env.local` 或 Vercel 后台 **Project Settings → Environment Variables**（在 Vercel 顶部按 `F` 搜索 _Environment Variables_ 即可直达，注意不是 `Environments` 菜单）中配置 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（**切勿加 `NEXT_PUBLIC_` 前缀**）。               |
 

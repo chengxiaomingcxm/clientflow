@@ -5,7 +5,7 @@
 > Revenue Dashboard** in one secure workspace.
 
 <p align="center">
-  <a href="https://clientflow-nine-xi.vercel.app/demo"><strong>🚀 Try Interactive Demo + AI Intake (No Sign-Up)</strong></a>
+  <a href="https://clientflow.chengxiaoming.dev/demo"><strong>🚀 Try Interactive Demo + AI Intake (No Sign-Up)</strong></a>
   &nbsp;·&nbsp;
   <a href="README.zh-Hans.md"><strong>简体中文</strong></a>
   &nbsp;·&nbsp;
@@ -66,7 +66,7 @@ Built as a **production AI workflow**, not a raw chat box:
 
 | Mode                             | Best For                                               | Setup Steps                                                                                                                                                                                                                                                           |
 | -------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. Free Sandbox (Default)**    | Instant public demo without spending tokens            | Open [`/demo`](https://clientflow-nine-xi.vercel.app/demo) → **AI Intake** → click a sample brief (or paste your own) → **Generate Structured Plan**. No API key needed.                                                                                              |
+| **1. Free Sandbox (Default)**    | Instant public demo without spending tokens            | Open [`/demo`](https://clientflow.chengxiaoming.dev/demo) → **AI Intake** → click a sample brief (or paste your own) → **Generate Structured Plan**. No API key needed.                                                                                              |
 | **2. Bring Your Own Key (BYOK)** | Testing live LLMs on the hosted demo with your own key | On `/demo` or `/ai-intake`, click **Configure API key** → choose a preset (`OpenAI`, `DeepSeek`, `OpenRouter`, `Google Gemini`, or custom HTTPS) → paste your API key → click **Generate with Your API Key**. Your key stays in tab memory only and clears on reload. |
 | **3. Self-Hosted Global Key**    | Agencies deploying their own private instance          | Set `AI_API_KEY` (plus optional `AI_BASE_URL` and `AI_MODEL`) in `.env.local` or in Vercel under **Project Settings → Environment Variables** (press `F` in Vercel to jump directly to _Environment Variables_; never prefix with `NEXT_PUBLIC_`).                    |
 
