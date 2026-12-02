@@ -23,11 +23,15 @@ export type AppMessages = {
     switchButtonText: string;
   };
   nav: {
+    workspaceGroup: string;
+    organizationGroup: string;
     dashboard: string;
     aiIntake: string;
     clients: string;
     projects: string;
     tasks: string;
+    team: string;
+    billing: string;
     settings: string;
   };
   projectStatus: Record<ProjectStatus, string>;
@@ -150,11 +154,15 @@ export const MESSAGES: Record<Locale, AppMessages> = {
       switchButtonText: "中文",
     },
     nav: {
+      workspaceGroup: "Workspace",
+      organizationGroup: "Organization",
       dashboard: "Dashboard",
       aiIntake: "AI Intake",
       clients: "Clients",
       projects: "Projects",
       tasks: "Tasks",
+      team: "Team & Roles",
+      billing: "Billing & Plans",
       settings: "Settings",
     },
     projectStatus: {
@@ -305,11 +313,15 @@ export const MESSAGES: Record<Locale, AppMessages> = {
       switchButtonText: "EN",
     },
     nav: {
+      workspaceGroup: "工作空间",
+      organizationGroup: "组织与计费",
       dashboard: "仪表盘",
       aiIntake: "AI 需求立项",
       clients: "客户",
       projects: "项目",
       tasks: "任务",
+      team: "团队与权限",
+      billing: "订阅与账单",
       settings: "设置",
     },
     projectStatus: {

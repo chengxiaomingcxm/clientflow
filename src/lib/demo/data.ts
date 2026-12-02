@@ -1,4 +1,10 @@
-import type { ProjectStatus, TaskPriority, TaskStatus } from "@/types/database";
+import type {
+  ProjectStatus,
+  TaskPriority,
+  TaskStatus,
+  TeamMemberStatus,
+  TeamRole,
+} from "@/types/database";
 
 /**
  * ClientFlow Demo 模式只读演示数据（Phase 6）。
@@ -160,5 +166,76 @@ export const INITIAL_DEMO_TASKS: readonly DemoTask[] = [
     status: "todo",
     priority: "medium",
     dueDate: "2026-12-05",
+  },
+];
+
+export type DemoTeamMember = {
+  id: string;
+  email: string;
+  fullName: string;
+  role: TeamRole;
+  status: TeamMemberStatus;
+};
+
+export type DemoInvoice = {
+  id: string;
+  date: string;
+  planLabel: string;
+  amountCents: number;
+  status: "paid" | "open";
+};
+
+export const INITIAL_DEMO_TEAM_MEMBERS: readonly DemoTeamMember[] = [
+  {
+    id: "demo-member-1",
+    email: "alex@clientflow.studio",
+    fullName: "Alex Rivera",
+    role: "owner",
+    status: "active",
+  },
+  {
+    id: "demo-member-2",
+    email: "priya@clientflow.studio",
+    fullName: "Priya Nair",
+    role: "admin",
+    status: "active",
+  },
+  {
+    id: "demo-member-3",
+    email: "daniel@clientflow.studio",
+    fullName: "Daniel Brooks",
+    role: "member",
+    status: "active",
+  },
+  {
+    id: "demo-member-4",
+    email: "finance@clientflow.studio",
+    fullName: "Claire Lin",
+    role: "viewer",
+    status: "invited",
+  },
+];
+
+export const INITIAL_DEMO_INVOICES: readonly DemoInvoice[] = [
+  {
+    id: "in_demo_202611",
+    date: "2026-11-01",
+    planLabel: "Pro Plan (Monthly)",
+    amountCents: 1900,
+    status: "paid",
+  },
+  {
+    id: "in_demo_202610",
+    date: "2026-10-01",
+    planLabel: "Pro Plan (Monthly)",
+    amountCents: 1900,
+    status: "paid",
+  },
+  {
+    id: "in_demo_202609",
+    date: "2026-09-01",
+    planLabel: "Pro Plan (Monthly)",
+    amountCents: 1900,
+    status: "paid",
   },
 ];

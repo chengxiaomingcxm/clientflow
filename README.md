@@ -32,6 +32,12 @@ down vague requests into tasks, and reconciling pipeline revenue manually. Clien
   percentages recalculate automatically from task completion.
 - **Actionable Task Tracking** — Organize deliverables by priority and due date, with quick
   status toggles that immediately update project progress and dashboard metrics.
+- **🛡️ Team & Roles (RBAC) (`/team` & `/demo`)** — Invite teammates, assign granular roles
+  (`Owner`, `Admin`, `Member`, `Viewer`), inspect the live permissions matrix, and enforce
+  read-only/owner guards on both UI and Server Actions.
+- **💳 Stripe Subscriptions & Billing (`/billing` & `/demo`)** — Full Stripe Checkout, Customer
+  Portal, signed Webhook (`/api/stripe/webhook` with PostgreSQL idempotency ledger), plan usage
+  quotas (`Free`, `Pro`, `Agency`), and synced invoice history.
 - **Real-Time Revenue Dashboard** — Track completed revenue, active pipeline value, open
   workload, and overdue/upcoming deadlines at a glance.
 - **Bilingual Web UI (EN / 简体中文)** — Instant one-click language toggle persisted in the

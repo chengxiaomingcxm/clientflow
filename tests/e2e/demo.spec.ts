@@ -20,6 +20,12 @@ test.describe("interactive demo mode", () => {
     await page.getByRole("button", { name: "Dashboard" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
 
+    await page.getByRole("button", { name: "Team & Roles" }).click();
+    await expect(page.getByRole("heading", { name: "Role permissions matrix" })).toBeVisible();
+
+    await page.getByRole("button", { name: "Billing & Plans" }).click();
+    await expect(page.getByRole("heading", { name: "Invoice history" })).toBeVisible();
+
     expect(errors).toEqual([]);
   });
 

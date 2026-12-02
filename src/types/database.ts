@@ -32,6 +32,18 @@ export type TaskStatus = "todo" | "in_progress" | "done";
 /** `public.task_priority` enum. */
 export type TaskPriority = "low" | "medium" | "high";
 
+/** `public.team_role` enum. */
+export type TeamRole = "owner" | "admin" | "member" | "viewer";
+
+/** `public.team_member_status` enum. */
+export type TeamMemberStatus = "active" | "invited";
+
+/** `public.subscription_plan` enum. */
+export type SubscriptionPlan = "free" | "pro" | "agency";
+
+/** `public.subscription_status` enum. */
+export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled";
+
 export type Database = {
   public: {
     Tables: {
@@ -198,6 +210,135 @@ export type Database = {
           },
         ];
       };
+      team_members: {
+        Row: {
+          id: string;
+          user_id: string;
+          email: string;
+          full_name: string | null;
+          role: TeamRole;
+          status: TeamMemberStatus;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          email: string;
+          full_name?: string | null;
+          role?: TeamRole;
+          status?: TeamMemberStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          email?: string;
+          full_name?: string | null;
+          role?: TeamRole;
+          status?: TeamMemberStatus;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      subscriptions: {
+        Row: {
+          user_id: string;
+          plan: SubscriptionPlan;
+          status: SubscriptionStatus;
+          stripe_customer_id: string | null;
+          stripe_subscription_id: string | null;
+          current_period_end: string | null;
+          cancel_at_period_end: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          plan?: SubscriptionPlan;
+          status?: SubscriptionStatus;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
+          current_period_end?: string | null;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          plan?: SubscriptionPlan;
+          status?: SubscriptionStatus;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
+          current_period_end?: string | null;
+          cancel_at_period_end?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      billing_invoices: {
+        Row: {
+          id: string;
+          user_id: string;
+          stripe_invoice_id: string;
+          amount_paid_cents: number;
+          currency: string;
+          status: string;
+          hosted_invoice_url: string | null;
+          invoice_pdf: string | null;
+          period_start: string | null;
+          period_end: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          stripe_invoice_id: string;
+          amount_paid_cents?: number;
+          currency?: string;
+          status?: string;
+          hosted_invoice_url?: string | null;
+          invoice_pdf?: string | null;
+          period_start?: string | null;
+          period_end?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          stripe_invoice_id?: string;
+          amount_paid_cents?: number;
+          currency?: string;
+          status?: string;
+          hosted_invoice_url?: string | null;
+          invoice_pdf?: string | null;
+          period_start?: string | null;
+          period_end?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      stripe_webhook_events: {
+        Row: {
+          event_id: string;
+          event_type: string;
+          processed_at: string;
+        };
+        Insert: {
+          event_id: string;
+          event_type: string;
+          processed_at?: string;
+        };
+        Update: {
+          event_id?: string;
+          event_type?: string;
+          processed_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };
@@ -205,6 +346,10 @@ export type Database = {
       project_status: ProjectStatus;
       task_status: TaskStatus;
       task_priority: TaskPriority;
+      team_role: TeamRole;
+      team_member_status: TeamMemberStatus;
+      subscription_plan: SubscriptionPlan;
+      subscription_status: SubscriptionStatus;
     };
     CompositeTypes: { [_ in never]: never };
   };

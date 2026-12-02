@@ -20,22 +20,29 @@ function stripSqlComments(source: string): string {
   return source.replace(/--[^\n]*/g, "");
 }
 
-function readMigrations(): string {
-  const files = readdirSync(migrationsDirectory).filter((file) => file.endsWith(".sql"));
+function readMigrationFiles(): { name: string; sql: string }[] {
+  const files = readdirSync(migrationsDirectory)
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
 
   if (files.length === 0) {
     throw new Error(`No SQL migrations found in ${migrationsDirectory}`);
   }
 
-  return stripSqlComments(
-    files
-      .sort()
-      .map((file) => readFileSync(join(migrationsDirectory, file), "utf8"))
-      .join("\n"),
-  );
+  return files.map((name) => ({
+    name,
+    sql: stripSqlComments(readFileSync(join(migrationsDirectory, name), "utf8")),
+  }));
 }
 
-const sql = readMigrations();
+const migrationFiles = readMigrationFiles();
+const sql = migrationFiles.map((file) => file.sql).join("\n");
+const coreMigrationsSql = migrationFiles
+  .filter((file) => !file.name.includes("billing_and_team_rbac"))
+  .map((file) => file.sql)
+  .join("\n");
+const billingRbacSql =
+  migrationFiles.find((file) => file.name.includes("billing_and_team_rbac"))?.sql ?? "";
 const TENANT_TABLES = ["profiles", "clients", "projects", "tasks"] as const;
 
 type Policy = { table: string; command: string; role: string; body: string };
@@ -58,7 +65,8 @@ function parsePolicies(source: string): Policy[] {
   return policies;
 }
 
-const policies = parsePolicies(sql);
+const policies = parsePolicies(coreMigrationsSql);
+const allPolicies = parsePolicies(sql);
 
 describe("initial migration", () => {
   it("creates every entity of the ClientFlow data model", () => {
@@ -79,7 +87,9 @@ describe("initial migration", () => {
   });
 
   it("ties ownership to auth.users so orphaned rows cannot exist", () => {
-    expect(sql.match(/references auth\.users \(id\) on delete cascade/g)).toHaveLength(4);
+    expect(
+      coreMigrationsSql.match(/references auth\.users \(id\) on delete cascade/g),
+    ).toHaveLength(4);
   });
 
   it("uses composite unique keys so tenant foreign keys can be validated", () => {
@@ -228,5 +238,43 @@ describe("profile lifecycle migration", () => {
     // The trigger is SECURITY DEFINER, so it needs no policy. Ownership remains
     // governed solely by the Phase 0 owner-only policies asserted above.
     expect(policies).toHaveLength(16);
+  });
+});
+
+describe("billing and team RBAC migration", () => {
+  const BILLING_TABLES = [
+    "team_members",
+    "subscriptions",
+    "billing_invoices",
+    "stripe_webhook_events",
+  ] as const;
+
+  it("enables RLS and revokes anon privileges on every billing/team table", () => {
+    for (const table of BILLING_TABLES) {
+      expect(billingRbacSql).toMatch(
+        new RegExp(`alter table public\\.${table} enable row level security;`),
+      );
+      expect(billingRbacSql).toMatch(
+        new RegExp(`revoke all on table public\\.${table} from anon;`),
+      );
+    }
+    expect(allPolicies.filter((policy) => policy.role !== "authenticated")).toEqual([]);
+  });
+
+  it("keeps subscriptions and billing_invoices read-only for authenticated users", () => {
+    for (const table of ["subscriptions", "billing_invoices"] as const) {
+      const tablePolicies = allPolicies.filter((policy) => policy.table === table);
+      expect(tablePolicies.map((policy) => policy.command)).toEqual(["select"]);
+      expect(billingRbacSql).toMatch(
+        new RegExp(`grant select on table public\\.${table} to authenticated;`),
+      );
+    }
+  });
+
+  it("keeps stripe_webhook_events inaccessible to authenticated and anon roles", () => {
+    expect(billingRbacSql).toMatch(
+      /revoke all on table public\.stripe_webhook_events from authenticated;/,
+    );
+    expect(allPolicies.filter((policy) => policy.table === "stripe_webhook_events")).toEqual([]);
   });
 });

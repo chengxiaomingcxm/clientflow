@@ -133,4 +133,46 @@ describe("DemoWorkspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear key" }));
     expect(screen.getByLabelText("Your API key")).toHaveValue("");
   });
+
+  it("enforces live RBAC role switching across Tasks, Team & Roles and Billing & Plans", () => {
+    render(<DemoWorkspace />);
+
+    // Switch to Viewer role
+    fireEvent.change(screen.getByLabelText("Demo role switcher"), {
+      target: { value: "viewer" },
+    });
+    expect(screen.getByText(/RBAC Read-Only Mode/i)).toBeInTheDocument();
+
+    // Task toggle buttons are disabled for Viewer
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    const markDoneButtons = screen.getAllByRole("button", { name: "Mark done" });
+    expect(markDoneButtons[0]).toBeDisabled();
+
+    // Billing upgrade buttons are disabled for Viewer
+    fireEvent.click(screen.getByRole("button", { name: "Billing & Plans" }));
+    expect(screen.getByText(/Owner role required for billing/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Switch to Agency" })).toBeDisabled();
+
+    // Switch back to Owner and simulate upgrade to Agency
+    fireEvent.change(screen.getByLabelText("Demo role switcher"), {
+      target: { value: "owner" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Agency" }));
+    expect(screen.getByText("Current plan: Agency")).toBeInTheDocument();
+    expect(screen.getByText(/Agency Plan \(Monthly · Simulated Checkout\)/i)).toBeInTheDocument();
+  });
+
+  it("allows Owner to invite a member in Team & Roles and displays the permissions matrix", () => {
+    render(<DemoWorkspace />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Team & Roles" }));
+    expect(screen.getByRole("heading", { name: "Role permissions matrix" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "newdev@clientflow.studio" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Invite member" }));
+
+    expect(screen.getByText("newdev@clientflow.studio")).toBeInTheDocument();
+  });
 });

@@ -10,26 +10,11 @@ import { PATHNAME_HEADER } from "@/lib/auth/request-path";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
 
 /**
- * Protected application shell.
- *
- * This is ClientFlow's **authorization boundary on the server**: nothing inside
- * the `(app)` route group is rendered unless Supabase Auth has verified the
- * current session.
- *
- * Every non-authenticated outcome redirects to `/login`, including "Supabase is
- * not configured" and "the Auth service is unreachable". That is deliberately
- * fail-closed — no protected content is ever produced — while keeping a single
- * place (`/login`) that explains *why* sign-in is not possible. The original path
- * travels along as `next` and is sanitised by `buildLoginPath` before use.
- *
- * The proxy refreshes cookies but makes no decisions here, and Row Level Security
- * remains the final boundary for the data itself.
+ * 受保护应用外壳（服务端鉴权边界 + B2B SaaS 侧边栏布局）。
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const current = await getCurrentUser();
 
-  // Checked as a positive branch so the narrowing below does not depend on
-  // `redirect()`'s `never` return type.
   if (current.status === "authenticated") {
     return <AuthenticatedShell user={current.user}>{children}</AuthenticatedShell>;
   }
@@ -40,7 +25,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   redirect(buildLoginPath(requestedPath));
 }
 
-/** The visible shell, only ever rendered for a verified user. */
 function AuthenticatedShell({
   user,
   children,
@@ -49,7 +33,7 @@ function AuthenticatedShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex min-h-screen flex-1 flex-col md:flex-row">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-2 focus:ring-ring"
@@ -57,27 +41,50 @@ function AuthenticatedShell({
         Skip to main content
       </a>
 
-      <header className="border-b">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
-            <Link href="/dashboard" className="font-semibold tracking-tight">
+      {/* 桌面端左侧边栏 */}
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r bg-muted/20 px-4 py-6 md:flex">
+        <div className="space-y-8">
+          <div className="flex items-center justify-between px-2.5">
+            <Link href="/dashboard" className="text-base font-semibold tracking-tight">
               ClientFlow
             </Link>
-
-            <AppNav />
+            <LocaleToggle />
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <LocaleToggle />
-            <span className="hidden max-w-[16rem] truncate text-sm text-muted-foreground sm:inline">
-              {user.email}
-            </span>
+          <AppNav variant="sidebar" />
+        </div>
+
+        <div className="space-y-3 border-t pt-4">
+          <p
+            className="truncate px-2.5 text-xs text-muted-foreground"
+            title={user.email ?? undefined}
+          >
+            {user.email}
+          </p>
+          <div className="px-2">
             <SignOutButton />
           </div>
         </div>
+      </aside>
+
+      {/* 移动端顶部导航条 */}
+      <header className="border-b md:hidden">
+        <div className="space-y-3 px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/dashboard" className="font-semibold tracking-tight">
+              ClientFlow
+            </Link>
+            <div className="flex items-center gap-2">
+              <LocaleToggle />
+              <SignOutButton />
+            </div>
+          </div>
+
+          <AppNav variant="mobile" />
+        </div>
       </header>
 
-      <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+      <main id="main-content" className="mx-auto w-full max-w-5xl flex-1 px-6 py-8 md:py-10">
         {children}
       </main>
     </div>

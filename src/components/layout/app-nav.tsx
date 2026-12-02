@@ -1,46 +1,127 @@
 "use client";
 
+import {
+  CheckSquare,
+  CreditCard,
+  FolderKanban,
+  LayoutDashboard,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useLocale } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", key: "dashboard" },
-  { href: "/ai-intake", key: "aiIntake" },
-  { href: "/clients", key: "clients" },
-  { href: "/projects", key: "projects" },
-  { href: "/tasks", key: "tasks" },
-  { href: "/settings", key: "settings" },
+const WORKSPACE_ITEMS = [
+  { href: "/dashboard", key: "dashboard", icon: LayoutDashboard },
+  { href: "/ai-intake", key: "aiIntake", icon: Sparkles },
+  { href: "/clients", key: "clients", icon: Users },
+  { href: "/projects", key: "projects", icon: FolderKanban },
+  { href: "/tasks", key: "tasks", icon: CheckSquare },
 ] as const;
 
-/** 受保护应用外壳主导航栏，支持当前路由高亮、`aria-current="page"` 与中英文切换。 */
-export function AppNav() {
+const ORGANIZATION_ITEMS = [
+  { href: "/team", key: "team", icon: ShieldCheck },
+  { href: "/billing", key: "billing", icon: CreditCard },
+  { href: "/settings", key: "settings", icon: Settings },
+] as const;
+
+/**
+ * 受保护应用外壳导航组件（支持桌面端左侧边栏与移动端横向导航两种呈现，内置中英文切换）。
+ */
+export function AppNav({ variant = "sidebar" }: { variant?: "sidebar" | "mobile" }) {
   const pathname = usePathname();
   const { messages } = useLocale();
 
-  return (
-    <nav aria-label="Main" className="flex flex-wrap items-center gap-1 sm:gap-2">
-      {NAV_ITEMS.map((item) => {
-        const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+  if (variant === "mobile") {
+    const allItems = [...WORKSPACE_ITEMS, ...ORGANIZATION_ITEMS];
 
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isActive ? "page" : undefined}
-            className={cn(
-              "rounded-md px-2.5 py-1 text-sm transition-colors",
-              isActive
-                ? "bg-muted font-medium text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {messages.nav[item.key]}
-          </Link>
-        );
-      })}
+    return (
+      <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
+        {allItems.map((item) => {
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs transition-colors",
+                isActive
+                  ? "bg-muted font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="size-3.5" aria-hidden="true" />
+              {messages.nav[item.key]}
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
+
+  return (
+    <nav aria-label="Main" className="space-y-6">
+      <div className="space-y-1">
+        <p className="px-2.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+          {messages.nav.workspaceGroup}
+        </p>
+        {WORKSPACE_ITEMS.map((item) => {
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
+                isActive
+                  ? "bg-muted font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+              )}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{messages.nav[item.key]}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      <div className="space-y-1">
+        <p className="px-2.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+          {messages.nav.organizationGroup}
+        </p>
+        {ORGANIZATION_ITEMS.map((item) => {
+          const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          const Icon = item.icon;
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
+                isActive
+                  ? "bg-muted font-medium text-foreground"
+                  : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+              )}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
+              <span>{messages.nav[item.key]}</span>
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

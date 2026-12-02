@@ -60,7 +60,12 @@ export type AuthOperation =
   | "update_task"
   | "delete_task"
   | "ai_intake"
-  | "ai_intake_commit";
+  | "ai_intake_commit"
+  | "list_team"
+  | "invite_member"
+  | "update_member_role"
+  | "remove_member"
+  | "manage_billing";
 
 export type AuthFailureDiagnostic = {
   operation: AuthOperation;
