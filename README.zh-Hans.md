@@ -49,6 +49,19 @@
 | **2. 在线使用自己的 API Key（BYOK）** | 客户想在线实测真实大模型效果（无需自己部署） | 在 `/demo` 或 `/ai-intake` 页面点击 **Configure API key** → 下拉选择服务商预设（`OpenAI`、`DeepSeek`、`OpenRouter`、`Google Gemini` 或自定义 HTTPS）→ 粘贴自己的 API Key → 点击 **Generate with Your API Key**。密钥仅保留在当前页面内存，刷新或点击 `Clear key` 即刻清除。 |
 | **3. 私有化部署配置全局密钥**         | 客户购买/自建部署后供团队长期使用            | 在本地 `.env.local` 或 Vercel 后台 **Project Settings → Environment Variables**（在 Vercel 顶部按 `F` 搜索 _Environment Variables_ 即可直达，注意不是 `Environments` 菜单）中配置 `AI_API_KEY`、`AI_BASE_URL`、`AI_MODEL`（**切勿加 `NEXT_PUBLIC_` 前缀**）。               |
 
+## Stripe 订阅计费与 RBAC 团队权限闭环
+
+<p align="center">
+  <img src="docs/screenshots/billing-plans.png" alt="ClientFlow 订阅与账单页：展示已激活的 Stripe Pro 套餐、实时用量配额进度条、三档价格对比与 Stripe 客户门户入口" width="100%" />
+</p>
+
+开箱即用的商业化 SaaS 收款与权限控制体系：
+
+- **Stripe Checkout 与 Customer Portal**：通过 `/api/stripe/checkout` 发起 `Free` / `Pro`（\$19/月）/ `Agency`（\$49/月）订阅升级，并通过 `/api/stripe/portal` 跳转 Stripe 官方客户门户自助换卡、取消订阅与下载发票。
+- **签名校验与幂等 Webhook**：`/api/stripe/webhook` 使用原始请求体执行 `stripe-signature` 强验签，通过 `public.stripe_webhook_events` 主键账本实现严格幂等去重，并在服务端自动同步订阅状态与发票记录。
+- **防篡改配额隔离**：`subscriptions` 与 `billing_invoices` 在 PostgreSQL RLS 层对普通登录用户严格**只读（仅 `SELECT`）**，杜绝客户端越权自升级；套餐席位与资源上限在服务端强制校验。
+- **四级 RBAC 权限矩阵（`/team` & `/demo`）**：内置 `Owner` / `Admin` / `Member` / `Viewer` 权限体系与可视化对照表；在 [`/demo`](https://clientflow.chengxiaoming.dev/demo) 顶部可直接切换体验角色与套餐，零门槛验证只读拦截与配额升级引导。
+
 ## 核心界面预览
 
 | 项目与预算进度                             | 任务列表与一键状态切换                  |
@@ -63,7 +76,7 @@
 
 - **数据库级多租户隔离**：`profiles`、`clients`、`projects`、`tasks` 四张核心表全部启用 PostgreSQL 行级安全策略（RLS）及复合租户外键约束；即便由 AI 工作流代用户写入数据，也严格受当前租户 Session 与数据库 RLS 双重约束。
 - **服务端优先的安全边界**：所有受保护页面和 AI Server Actions 均通过服务端 `getUser()` 校验会话，默认 fail-closed；内置防开放重定向、防账号枚举与环境变量防密钥泄露校验。
-- **全链路自动化测试与 CI**：包含 39 个单元测试与组件测试文件（297 个用例全绿，覆盖 CRM、鉴权、AI Structured Output、BYOK/SSRF 防护、限流、Server Actions 与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
+- **全链路自动化测试与 CI**：包含 41 个单元测试与组件测试文件（313 个用例全绿，覆盖 CRM、鉴权、RBAC 权限、Stripe Webhook 验签与幂等、AI Structured Output、BYOK/SSRF 防护、限流、Server Actions 与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
 
 ```mermaid
 flowchart LR

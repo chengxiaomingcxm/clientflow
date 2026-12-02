@@ -76,6 +76,19 @@ Built as a **production AI workflow**, not a raw chat box:
 | **2. Bring Your Own Key (BYOK)** | Testing live LLMs on the hosted demo with your own key | On `/demo` or `/ai-intake`, click **Configure API key** → choose a preset (`OpenAI`, `DeepSeek`, `OpenRouter`, `Google Gemini`, or custom HTTPS) → paste your API key → click **Generate with Your API Key**. Your key stays in tab memory only and clears on reload. |
 | **3. Self-Hosted Global Key**    | Agencies deploying their own private instance          | Set `AI_API_KEY` (plus optional `AI_BASE_URL` and `AI_MODEL`) in `.env.local` or in Vercel under **Project Settings → Environment Variables** (press `F` in Vercel to jump directly to _Environment Variables_; never prefix with `NEXT_PUBLIC_`).                    |
 
+## Stripe Subscriptions & RBAC (SaaS Monetization)
+
+<p align="center">
+  <img src="docs/screenshots/billing-plans.png" alt="ClientFlow Billing and Plans page showing active Stripe Pro subscription, live usage quotas, plan cards, and Stripe Customer Portal integration" width="100%" />
+</p>
+
+Production-ready monetization and team access control out of the box:
+
+- **Stripe Checkout & Customer Portal** — Authenticated owners upgrade across `Free`, `Pro` (\$19/mo), and `Agency` (\$49/mo) tiers via `/api/stripe/checkout` and self-manage payment methods, cancellations, and receipts via `/api/stripe/portal`.
+- **Signed & Idempotent Webhooks** — `/api/stripe/webhook` verifies `stripe-signature` on the raw payload, records processed `event_id`s in `public.stripe_webhook_events` to guarantee idempotency, and syncs `subscriptions` and `billing_invoices` server-side.
+- **Tamper-Proof Entitlements** — `subscriptions` and `billing_invoices` are strictly **read-only (`SELECT`)** for `authenticated` users under PostgreSQL RLS, so clients can never self-upgrade; plan limits are enforced server-side.
+- **Granular RBAC (`/team` & `/demo`)** — Four workspace roles (`Owner`, `Admin`, `Member`, `Viewer`) with a visual permissions matrix. In [`/demo`](https://clientflow.chengxiaoming.dev/demo), visitors can switch roles and plans live from the top bar to verify read-only locks and quota enforcement immediately.
+
 ## Interface Preview
 
 | Projects & Budgets                              | Tasks & Live Status Toggles               |
