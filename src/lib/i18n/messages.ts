@@ -215,7 +215,7 @@ export const MESSAGES: Record<Locale, AppMessages> = {
       activeProjects: "Active projects",
       activeProjectsHint: "Planning, in progress & on hold",
       openTasks: "Open tasks",
-      openTasksHint: "Toggle tasks below to watch this update",
+      openTasksHint: "Toggle tasks in the Tasks tab to watch this update",
       recentProjects: "Recent projects",
       recentProjectsDesc: "Progress updates automatically from task status.",
       noTasks: "No tasks",
