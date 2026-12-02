@@ -96,7 +96,7 @@ flowchart LR
 | AI 工程能力   | OpenAI 兼容 Structured Outputs（`json_schema` + `json_object` 自动回退）、BYOK + SSRF 防护、Zod 强校验、限流与沙盒降级 |
 | 样式与组件    | Tailwind CSS v4、shadcn/ui、Lucide Icons、网页端 EN/中文双语切换                                                       |
 | 数据库与鉴权  | PostgreSQL (Supabase)、`@supabase/ssr`、Row Level Security (RLS)                                                       |
-| 自动化测试    | Vitest（297 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                                   |
+| 自动化测试    | Vitest（313 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                                   |
 | 工程质量与 CI | ESLint (Flat Config)、Prettier、TypeScript 严格类型检查、GitHub Actions                                                |
 
 ## 快速启动
@@ -115,14 +115,20 @@ npm run dev
 
 ### 2. 环境变量
 
-| 变量名                          | 用途范围         | 说明                                                                     |
-| ------------------------------- | ---------------- | ------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`      | 应用运行         | Supabase 项目地址                                                        |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 应用运行         | 公开 anon/publishable key（受 RLS 约束，代码会自动拦截误填的密钥）       |
-| `AI_API_KEY`                    | 仅服务端（可选） | 任意 OpenAI 兼容模型密钥（支持 OpenAI、DeepSeek、OpenRouter、Gemini 等） |
-| `AI_BASE_URL`                   | 仅服务端（可选） | 自定义模型接口地址（默认 `https://api.openai.com/v1`）                   |
-| `AI_MODEL`                      | 仅服务端（可选） | 模型名称（默认 `gpt-4o-mini`）                                           |
-| `TEST_DATABASE_URL`             | 数据库测试       | 仅用于运行 RLS 集成测试的本地/临时 PostgreSQL 15+ 数据库                 |
+| 变量名                          | 用途范围         | 说明                                                                               |
+| ------------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | 应用运行         | Supabase 项目地址                                                                  |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 应用运行         | 公开 anon/publishable key（受 RLS 约束，代码会自动拦截误填的密钥）                 |
+| `NEXT_PUBLIC_APP_URL`           | 应用运行（可选） | 公网访问域名，用于 Stripe Checkout 与 Customer Portal 回调地址                     |
+| `AI_API_KEY`                    | 仅服务端（可选） | 任意 OpenAI 兼容模型密钥（支持 OpenAI、DeepSeek、OpenRouter、Gemini 等）           |
+| `AI_BASE_URL`                   | 仅服务端（可选） | 自定义模型接口地址（默认 `https://api.openai.com/v1`）                             |
+| `AI_MODEL`                      | 仅服务端（可选） | 模型名称（默认 `gpt-4o-mini`）                                                     |
+| `STRIPE_SECRET_KEY`             | 仅服务端（可选） | Stripe 服务端密钥（`sk_test_...` 或生产密钥），用于发起订阅与客户门户              |
+| `STRIPE_WEBHOOK_SECRET`         | 仅服务端（可选） | Stripe Webhook 验签密钥（`whsec_...`），用于 `/api/stripe/webhook`                 |
+| `STRIPE_PRICE_PRO_MONTHLY`      | 仅服务端（可选） | Pro 月付套餐对应的 Stripe Price ID                                                 |
+| `STRIPE_PRICE_AGENCY_MONTHLY`   | 仅服务端（可选） | Agency 月付套餐对应的 Stripe Price ID                                              |
+| `SUPABASE_SERVICE_ROLE_KEY`     | 仅服务端（可选） | 仅由 `/api/stripe/webhook` 在服务端使用，将已验签的订阅与发票事件同步至 PostgreSQL |
+| `TEST_DATABASE_URL`             | 数据库测试       | 仅用于运行 RLS 集成测试的本地/临时 PostgreSQL 15+ 数据库                           |
 
 ### 3. 一键部署（Vercel + Supabase）
 
@@ -140,7 +146,7 @@ npm run test:e2e:ci # 生产构建 + Playwright 端到端测试
 
 ## 适用与二次定制场景
 
-ClientFlow V1.5 可直接作为生产级底座，用于快速定制交付：
+ClientFlow 可直接作为生产级底座，用于快速定制交付：
 
 - 咨询工作室、设计机构、软件外包团队的 AI 线索立项与项目交付管理系统
 - 需要将大模型结构化提取安全落地到多租户数据库（RLS）的轻量 SaaS MVP

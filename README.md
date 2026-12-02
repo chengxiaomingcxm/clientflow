@@ -107,10 +107,10 @@ Production-ready monetization and team access control out of the box:
 - **Server-First Security Boundary** — Protected routes and AI Server Actions verify sessions
   server-side via `getUser()` with fail-closed redirects, shared Zod input validation,
   open-redirect protection, no account enumeration, and secret-key leak prevention.
-- **Full-Stack Automated Verification** — Backed by 39 Vitest unit/component test suites (297
-  passing tests covering CRM, auth, AI structured outputs, BYOK/SSRF guardrails, rate limiting,
-  actions & bilingual UI), real PostgreSQL 17 RLS integration tests, Playwright E2E tests, and a
-  4-job GitHub Actions CI pipeline.
+- **Full-Stack Automated Verification** — Backed by 41 Vitest unit/component test suites (313
+  passing tests covering CRM, auth, RBAC, Stripe webhook verification & idempotency, AI structured
+  outputs, BYOK/SSRF guardrails, rate limiting, actions & bilingual UI), real PostgreSQL 17 RLS
+  integration tests, Playwright E2E tests, and a 4-job GitHub Actions CI pipeline.
 
 ```mermaid
 flowchart LR
@@ -131,7 +131,7 @@ For full database schema, AI security guardrails, route maps, and test architect
 | AI Engineering  | OpenAI-compatible Structured Outputs (`json_schema` + `json_object` fallback), BYOK + SSRF guardrails, Zod validation, rate limiting, sandbox fallback |
 | Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons, Bilingual EN/ZH UI                                                                                           |
 | Database & Auth | PostgreSQL (Supabase), `@supabase/ssr`, Row Level Security                                                                                             |
-| Testing         | Vitest (297 unit tests), PostgreSQL 17 RLS suite, Playwright E2E                                                                                       |
+| Testing         | Vitest (313 unit tests), PostgreSQL 17 RLS suite, Playwright E2E                                                                                       |
 | Quality & CI    | ESLint (flat config), Prettier, TypeScript strict check, GitHub Actions                                                                                |
 
 ## Quick Start
@@ -153,14 +153,20 @@ multi-tenant authentication and persistence.
 
 ### 2. Environment Variables
 
-| Variable                        | Scope                  | Purpose                                                                                 |
-| ------------------------------- | ---------------------- | --------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`      | App                    | Supabase project URL                                                                    |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | App                    | Public publishable/anon key (scoped by RLS; secret keys rejected)                       |
-| `AI_API_KEY`                    | Server-only (Optional) | API key for any OpenAI-compatible provider (OpenAI, DeepSeek, OpenRouter, Gemini, etc.) |
-| `AI_BASE_URL`                   | Server-only (Optional) | Custom provider base URL (defaults to `https://api.openai.com/v1`)                      |
-| `AI_MODEL`                      | Server-only (Optional) | Model name (defaults to `gpt-4o-mini`)                                                  |
-| `TEST_DATABASE_URL`             | DB Tests               | Throwaway PostgreSQL 15+ database for RLS integration tests                             |
+| Variable                        | Scope                  | Purpose                                                                                      |
+| ------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | App                    | Supabase project URL                                                                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | App                    | Public publishable/anon key (scoped by RLS; secret keys rejected)                            |
+| `NEXT_PUBLIC_APP_URL`           | App (Optional)         | Public origin used for Stripe Checkout & Customer Portal return URLs                         |
+| `AI_API_KEY`                    | Server-only (Optional) | API key for any OpenAI-compatible provider (OpenAI, DeepSeek, OpenRouter, Gemini, etc.)      |
+| `AI_BASE_URL`                   | Server-only (Optional) | Custom provider base URL (defaults to `https://api.openai.com/v1`)                           |
+| `AI_MODEL`                      | Server-only (Optional) | Model name (defaults to `gpt-4o-mini`)                                                       |
+| `STRIPE_SECRET_KEY`             | Server-only (Optional) | Stripe secret key (`sk_test_...` or live) for Checkout & Customer Portal                     |
+| `STRIPE_WEBHOOK_SECRET`         | Server-only (Optional) | Stripe webhook signing secret (`whsec_...`) for `/api/stripe/webhook`                        |
+| `STRIPE_PRICE_PRO_MONTHLY`      | Server-only (Optional) | Stripe recurring Price ID for the Pro monthly plan                                           |
+| `STRIPE_PRICE_AGENCY_MONTHLY`   | Server-only (Optional) | Stripe recurring Price ID for the Agency monthly plan                                        |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Server-only (Optional) | Used strictly by `/api/stripe/webhook` to sync verified Stripe subscription & invoice events |
+| `TEST_DATABASE_URL`             | DB Tests               | Throwaway PostgreSQL 15+ database for RLS integration tests                                  |
 
 ### 3. Deploy to Vercel + Supabase
 
@@ -180,7 +186,7 @@ npm run test:e2e:ci # production build + Playwright E2E suite
 
 ## Ideal Use Cases & Customization
 
-ClientFlow V1.5 serves as a production-ready foundation that can be rapidly adapted for:
+ClientFlow serves as a production-ready foundation that can be rapidly adapted for:
 
 - AI-assisted CRMs, intake portals, and scoping workbenches for agencies & consulting studios
 - Multi-tenant SaaS MVPs combining LLM structured workflows with strict PostgreSQL RLS isolation
