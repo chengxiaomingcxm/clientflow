@@ -29,9 +29,10 @@ multi-tenant CRM:
   scope assumptions, and commercial risks — editable in a **human-in-the-loop review workbench**
   with one-click **SOW / Commercial Proposal export (PDF print preview + Markdown copy/download +
   40/30/30 payment milestones)**.
-- **Real-Time Revenue Dashboard & Visual Analytics** — Track confirmed revenue, active pipeline
-  velocity over 6 months, portfolio status breakdown, visual project progress bars, and
-  overdue/upcoming deadlines at a glance.
+- **Real-Time Revenue Dashboard & Visual Analytics** — Track confirmed revenue, rolling 6-month
+  revenue & pipeline velocity (aggregated from real database timestamps in `/dashboard` with
+  integer-cent precision, plus an explicitly labeled demo baseline in `/demo`), portfolio status
+  breakdown, visual project progress bars, and overdue/upcoming deadlines at a glance.
 - **Centralized Client Directory** — Search clients by name, company, or email, inspect linked
   project counts and contract totals, and prevent accidental deletion of active clients at the DB
   layer.
@@ -119,11 +120,11 @@ Production-ready monetization and team access control out of the box:
 - **Server-First Security Boundary** — Protected routes and AI Server Actions verify sessions
   server-side via `getUser()` with fail-closed redirects, shared Zod input validation,
   open-redirect protection, no account enumeration, and secret-key leak prevention.
-- **Full-Stack Automated Verification** — Backed by 43 Vitest unit/component test suites (319
-  passing tests covering CRM, auth, RBAC, Stripe webhook verification & idempotency, AI structured
-  outputs, SOW proposal export, BYOK/SSRF guardrails, rate limiting, dark mode & bilingual UI),
-  real PostgreSQL 17 RLS integration tests, Playwright E2E tests, and a 4-job GitHub Actions CI
-  pipeline.
+- **Full-Stack Automated Verification** — Backed by 44 Vitest unit/component test suites (322
+  passing tests covering CRM, auth, RBAC, Stripe webhook verification & idempotency, rolling
+  6-month revenue analytics, AI structured outputs, SOW proposal export, BYOK/SSRF guardrails, rate
+  limiting, dark mode & bilingual UI), real PostgreSQL 17 RLS integration tests, Playwright E2E
+  tests, and a 4-job GitHub Actions CI pipeline.
 
 ```mermaid
 flowchart LR
@@ -144,8 +145,25 @@ For full database schema, AI security guardrails, route maps, and test architect
 | AI Engineering  | OpenAI-compatible Structured Outputs (`json_schema` + `json_object` fallback), BYOK + SSRF guardrails, Zod validation, rate limiting, sandbox fallback |
 | Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons, Light/Dark Theme, `Cmd+K` Palette, Bilingual EN/ZH UI                                                        |
 | Database & Auth | PostgreSQL (Supabase), `@supabase/ssr`, Row Level Security                                                                                             |
-| Testing         | Vitest (319 unit tests across 43 suites), PostgreSQL 17 RLS suite, Playwright E2E                                                                      |
+| Testing         | Vitest (322 unit tests across 44 suites), PostgreSQL 17 RLS suite, Playwright E2E                                                                      |
 | Quality & CI    | ESLint (flat config), Prettier, TypeScript strict check, GitHub Actions                                                                                |
+
+## Project Structure
+
+```text
+clientflow/
+├── src/
+│   ├── app/                  # App Router pages ((app) workspace, /demo, /auth, /api/ai, /api/stripe)
+│   ├── components/           # Dashboard analytics charts, AI intake workbench, Kanban, RBAC, billing, theme
+│   ├── lib/                  # Supabase clients, Zod schemas, dashboard analytics, AI/BYOK/SSRF, SOW export, Stripe
+│   └── types/                # Shared database & domain TypeScript definitions
+├── supabase/migrations/      # PostgreSQL tables, RLS policies, composite tenant FKs & Stripe idempotency ledger
+├── tests/
+│   ├── unit/                 # 44 Vitest unit & component suites (322 passing tests)
+│   ├── db/                   # Real PostgreSQL 17 RLS & trigger integration suites
+│   └── e2e/                  # Playwright end-to-end verification specs
+└── docs/                     # Architecture, security boundaries & demo screenshots
+```
 
 ## Quick Start
 
@@ -211,4 +229,5 @@ ClientFlow serves as a production-ready foundation that can be rapidly adapted f
 
 Available for freelance & custom development (AI workflows, SaaS MVPs, and internal business tools).
 
+- **Portfolio**: [www.chengxiaoming.dev](https://www.chengxiaoming.dev)
 - **Upwork**: [Hire me on Upwork](https://www.upwork.com/freelancers/~01e79ad52fe73d607e)

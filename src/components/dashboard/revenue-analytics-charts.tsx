@@ -4,6 +4,12 @@ import { useMemo, useState } from "react";
 
 import { useLocale } from "@/components/i18n/locale-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  aggregateMonthlyRevenueSeries,
+  buildDemoMonthlySeries,
+  type AnalyticsProjectInput,
+  type MonthlyRevenuePoint,
+} from "@/lib/dashboard/analytics";
 import { cn } from "@/lib/utils";
 import type { ProjectStatus } from "@/types/database";
 
@@ -17,20 +23,7 @@ function formatChartCurrency(amount: number): string {
   return COMPACT_USD_FORMATTER.format(Number.isFinite(amount) ? Math.round(amount) : 0);
 }
 
-export type ChartProjectItem = {
-  status: ProjectStatus;
-  value: number;
-  dueDate?: string | null;
-};
-
-type MonthlyPoint = {
-  key: string;
-  labelEn: string;
-  labelZh: string;
-  revenue: number;
-  pipeline: number;
-  isCurrent?: boolean;
-};
+export type ChartProjectItem = AnalyticsProjectInput;
 
 const STATUS_META: {
   status: ProjectStatus;
@@ -44,66 +37,48 @@ const STATUS_META: {
   { status: "cancelled", barClass: "bg-rose-400/70", dotClass: "bg-rose-400" },
 ];
 
-const HISTORICAL_BASE_EN = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
-const HISTORICAL_BASE_ZH = ["7月", "8月", "9月", "10月", "11月", "12月"] as const;
-
-function buildMonthlySeries(completedRevenue: number, pipelineValue: number): MonthlyPoint[] {
-  // 前 5 个月按当前业务规模生成合理历史趋势基线，当前月直接使用真实实时汇总，确保 AI 立项或任务完成时图表实时跃升。
-  const revBase = Math.max(completedRevenue, 4000);
-  const pipeBase = Math.max(pipelineValue, 8000);
-  const factors = [
-    { rev: 0.42, pipe: 0.56 },
-    { rev: 0.58, pipe: 0.64 },
-    { rev: 0.51, pipe: 0.72 },
-    { rev: 0.76, pipe: 0.81 },
-    { rev: 0.84, pipe: 0.88 },
-  ];
-
-  const series: MonthlyPoint[] = factors.map((factor, idx) => ({
-    key: HISTORICAL_BASE_EN[idx],
-    labelEn: HISTORICAL_BASE_EN[idx],
-    labelZh: HISTORICAL_BASE_ZH[idx],
-    revenue: Math.round((revBase * factor.rev) / 100) * 100,
-    pipeline: Math.round((pipeBase * factor.pipe) / 100) * 100,
-  }));
-
-  series.push({
-    key: HISTORICAL_BASE_EN[5],
-    labelEn: HISTORICAL_BASE_EN[5],
-    labelZh: HISTORICAL_BASE_ZH[5],
-    revenue: completedRevenue,
-    pipeline: pipelineValue,
-    isCurrent: true,
-  });
-
-  return series;
-}
-
 /**
  * 仪表盘营收趋势与项目状态分布可视化面板（同时支持真实 `/dashboard` 与 `/demo`）。
- * 采用零额外依赖的响应式柱状图与堆叠占比条，原生适配亮暗主题与悬停交互。
+ *
+ * - `mode="live"`（默认，用于真实登录后的 `/dashboard`）：严格按数据库项目时间戳动态滚动聚合最近 6 个自然月，
+ *   不合成虚假历史柱高。
+ * - `mode="demo"`（用于 `/demo` 沙盒）：同样使用动态滚动最近 6 个自然月，并显式标注前 5 个月为演示基线、
+ *   当前月实时联动工作台数据。
  */
 export function RevenueAnalyticsCharts({
+  mode = "live",
   completedRevenue,
   pipelineValue,
   projects,
+  monthlySeries,
+  referenceDate,
 }: {
+  mode?: "live" | "demo";
   completedRevenue: number;
   pipelineValue: number;
   projects: readonly ChartProjectItem[];
+  monthlySeries?: readonly MonthlyRevenuePoint[];
+  referenceDate?: string;
 }) {
   const { locale, messages } = useLocale();
   const isZh = locale === "zh";
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
 
-  const series = useMemo(
-    () => buildMonthlySeries(completedRevenue, pipelineValue),
-    [completedRevenue, pipelineValue],
-  );
+  const series = useMemo<readonly MonthlyRevenuePoint[]>(() => {
+    if (monthlySeries && monthlySeries.length > 0) {
+      return monthlySeries;
+    }
+    if (mode === "demo") {
+      return buildDemoMonthlySeries(completedRevenue, pipelineValue, referenceDate);
+    }
+    return aggregateMonthlyRevenueSeries(projects, referenceDate);
+  }, [monthlySeries, mode, completedRevenue, pipelineValue, projects, referenceDate]);
 
   const maxAmount = useMemo(() => {
     const peak = Math.max(...series.map((p) => Math.max(p.revenue, p.pipeline)), 1000);
-    return Math.ceil(peak / 5000) * 5000;
+    if (peak <= 1000) return 1000;
+    const step = peak >= 10000 ? 5000 : 1000;
+    return Math.ceil(peak / step) * step;
   }, [series]);
 
   const activePoint =
@@ -140,34 +115,57 @@ export function RevenueAnalyticsCharts({
 
   const hasData = completedRevenue > 0 || pipelineValue > 0 || projects.length > 0;
 
-  if (!hasData) {
+  if (!hasData || !activePoint) {
     return null;
   }
+
+  const isDemoMode = mode === "demo";
 
   return (
     <section
       aria-label={isZh ? "营收与管线可视化图表" : "Revenue and pipeline charts"}
       className="grid gap-6 lg:grid-cols-[1.35fr_0.65fr]"
     >
-      {/* 左：近 6 个月营收 & Pipeline 趋势图 */}
+      {/* 左：近 6 个自然月营收 & Pipeline 趋势图 */}
       <Card>
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">
-                {isZh ? "营收与管线趋势（近 6 个月）" : "Revenue & pipeline velocity"}
-              </CardTitle>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-base">
+                  {isZh ? "营收与管线趋势（近 6 个月）" : "Revenue & pipeline velocity"}
+                </CardTitle>
+                <span className="rounded-full border bg-muted/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  {isDemoMode
+                    ? isZh
+                      ? "演示基线 · 当月实时"
+                      : "Sample baseline · Live current"
+                    : isZh
+                      ? "数据库真实时间聚合"
+                      : "Live DB aggregation"}
+                </span>
+              </div>
               <CardDescription>
-                {isZh
-                  ? "悬停柱体查看每月已确认营收与在途管线金额，当前月随工作台实时联动。"
-                  : "Hover any bar to inspect monthly confirmed revenue vs active pipeline. Current month updates live."}
+                {isDemoMode
+                  ? isZh
+                    ? "悬停柱体查看每月数据；前 5 个月为演示基线，当前月随工作台操作实时联动。"
+                    : "Hover any bar to inspect monthly figures. Prior 5 months show sample baseline; current month updates live."
+                  : isZh
+                    ? "基于项目真实立项与完成时间，按最近 6 个自然月自动滚动聚合。"
+                    : "Rolling last 6 calendar months aggregated directly from project creation and completion timestamps."}
               </CardDescription>
             </div>
 
             <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-xs bg-primary/30 dark:bg-primary/40" />
-                {isZh ? "管线总额" : "Pipeline"}
+                {isDemoMode
+                  ? isZh
+                    ? "管线总额"
+                    : "Pipeline"
+                  : isZh
+                    ? "月度立项管线"
+                    : "Booked pipeline"}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-xs bg-emerald-500" />
@@ -182,7 +180,18 @@ export function RevenueAnalyticsCharts({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/35 px-3 py-2 text-xs">
             <span className="font-medium text-foreground">
               {isZh ? activePoint.labelZh : activePoint.labelEn}
-              {activePoint.isCurrent ? (isZh ? "（当前实时）" : " (Live)") : ""}
+              <span className="ml-1 font-normal text-muted-foreground">
+                ({activePoint.key})
+                {activePoint.isCurrent
+                  ? isZh
+                    ? " · 当前实时"
+                    : " · Live"
+                  : activePoint.isSyntheticBaseline
+                    ? isZh
+                      ? " · 演示基线"
+                      : " · Sample baseline"
+                    : ""}
+              </span>
             </span>
             <div className="flex flex-wrap items-center gap-4 tabular-nums">
               <span className="text-muted-foreground">
@@ -207,26 +216,35 @@ export function RevenueAnalyticsCharts({
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-2 bottom-6 flex flex-col justify-between"
             >
-              {[1, 0.5, 0].map((ratio) => (
-                <div key={ratio} className="flex items-center gap-2">
-                  <span className="w-11 shrink-0 text-right text-[10px] text-muted-foreground tabular-nums">
-                    ${Math.round((maxAmount * ratio) / 1000)}k
-                  </span>
-                  <div className="h-px flex-1 border-t border-dashed border-border/80" />
-                </div>
-              ))}
+              {[1, 0.5, 0].map((ratio) => {
+                const tick = Math.round(maxAmount * ratio);
+                const tickLabel =
+                  tick === 0
+                    ? "$0"
+                    : tick >= 1000
+                      ? `$${Number((tick / 1000).toFixed(tick % 1000 === 0 ? 0 : 1))}k`
+                      : `$${tick}`;
+                return (
+                  <div key={ratio} className="flex items-center gap-2">
+                    <span className="w-11 shrink-0 text-right text-[10px] text-muted-foreground tabular-nums">
+                      {tickLabel}
+                    </span>
+                    <div className="h-px flex-1 border-t border-dashed border-border/80" />
+                  </div>
+                );
+              })}
             </div>
 
             <div className="relative ml-13 grid h-44 grid-cols-6 items-end gap-2 sm:gap-4">
               {series.map((point) => {
-                const pipePct = Math.max(
-                  6,
-                  Math.min(100, Math.round((point.pipeline / maxAmount) * 100)),
-                );
-                const revPct = Math.max(
-                  4,
-                  Math.min(100, Math.round((point.revenue / maxAmount) * 100)),
-                );
+                const pipePct =
+                  point.pipeline === 0
+                    ? 2
+                    : Math.max(6, Math.min(100, Math.round((point.pipeline / maxAmount) * 100)));
+                const revPct =
+                  point.revenue === 0
+                    ? 2
+                    : Math.max(6, Math.min(100, Math.round((point.revenue / maxAmount) * 100)));
                 const isSelected = activePoint.key === point.key;
 
                 return (
@@ -240,20 +258,28 @@ export function RevenueAnalyticsCharts({
                       "group flex h-full flex-col items-center justify-end gap-1.5 rounded-md px-1 pt-2 transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
                       isSelected ? "bg-muted/50" : "hover:bg-muted/30",
                     )}
-                    aria-label={`${isZh ? point.labelZh : point.labelEn}: pipeline ${formatChartCurrency(point.pipeline)}, revenue ${formatChartCurrency(point.revenue)}`}
+                    aria-label={`${isZh ? point.labelZh : point.labelEn} (${point.key}): pipeline ${formatChartCurrency(point.pipeline)}, revenue ${formatChartCurrency(point.revenue)}`}
                   >
                     <div className="flex h-34 w-full items-end justify-center gap-1 sm:gap-1.5">
                       <span
                         className={cn(
-                          "w-3 rounded-t-sm bg-primary/30 transition-all duration-300 sm:w-4 dark:bg-primary/40",
-                          isSelected && "bg-primary/50 dark:bg-primary/60",
+                          "w-3 rounded-t-sm transition-all duration-300 sm:w-4",
+                          point.pipeline === 0
+                            ? "bg-muted-foreground/20"
+                            : isSelected
+                              ? "bg-primary/50 dark:bg-primary/60"
+                              : "bg-primary/30 dark:bg-primary/40",
                         )}
                         style={{ height: `${pipePct}%` }}
                       />
                       <span
                         className={cn(
-                          "w-3 rounded-t-sm bg-emerald-500/85 transition-all duration-300 sm:w-4",
-                          isSelected && "bg-emerald-500 shadow-xs",
+                          "w-3 rounded-t-sm transition-all duration-300 sm:w-4",
+                          point.revenue === 0
+                            ? "bg-muted-foreground/20"
+                            : isSelected
+                              ? "bg-emerald-500 shadow-xs"
+                              : "bg-emerald-500/85",
                         )}
                         style={{ height: `${revPct}%` }}
                       />

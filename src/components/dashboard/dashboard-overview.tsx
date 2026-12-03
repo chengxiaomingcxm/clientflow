@@ -5,14 +5,31 @@ import { RevenueAnalyticsCharts } from "@/components/dashboard/revenue-analytics
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { AnalyticsProjectInput, MonthlyRevenuePoint } from "@/lib/dashboard/analytics";
 import type { DashboardMetrics } from "@/lib/dashboard/metrics";
 import { formatProjectValue } from "@/lib/projects/form-state";
 import { cn } from "@/lib/utils";
 
 /**
- * 仪表盘主视图组件（含 KPI 图标卡、近 6 个月营收趋势图表、进度条与临期提醒）。
+ * 仪表盘主视图组件（含 KPI 图标卡、近 6 个自然月真实数据库营收趋势图表、进度条与临期提醒）。
  */
-export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
+export function DashboardOverview({
+  metrics,
+  monthlySeries,
+  analyticsProjects,
+}: {
+  metrics: DashboardMetrics;
+  monthlySeries?: readonly MonthlyRevenuePoint[];
+  analyticsProjects?: readonly AnalyticsProjectInput[];
+}) {
+  const chartProjects =
+    analyticsProjects ??
+    metrics.recentProjects.map((project) => ({
+      status: project.status,
+      value: project.value,
+      dueDate: project.dueDate,
+    }));
+
   return (
     <div className="space-y-8">
       <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -51,13 +68,11 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
       </section>
 
       <RevenueAnalyticsCharts
+        mode="live"
         completedRevenue={metrics.completedRevenue}
         pipelineValue={metrics.pipelineValue}
-        projects={metrics.recentProjects.map((project) => ({
-          status: project.status,
-          value: project.value,
-          dueDate: project.dueDate,
-        }))}
+        projects={chartProjects}
+        monthlySeries={monthlySeries}
       />
 
       <div className="grid gap-6 lg:grid-cols-2">

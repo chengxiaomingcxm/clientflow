@@ -20,7 +20,7 @@
 独立开发者、自由职业者与小型设计/咨询工作室，经常要花大量时间把客户发来的微信长文、邮件或会议纪要手工整理进表格、拆成任务清单、编写正式报价单再核算在途金额。ClientFlow 将 **AI 需求立项与商业报价生成** 与 **生产级多租户 CRM** 融为一体：
 
 - **✨ AI 需求立项与报价单导出（`/ai-intake` & `/demo`）** —— 直接粘贴任意中英文客户邮件、微信需求或会议纪要，4 阶段 AI 流水线自动提取客户信息、项目报价与排期、带优先级的交付任务清单、范围假设及商业风险提示；支持人工复核编辑，并可一键**预览打印 PDF 商业报价单（SOW）**或**复制/下载 Markdown 报价方案**（自动按 40%/30%/30% 拆分付款里程碑）。
-- **实时营收与可视化分析看板（Dashboard）** —— 一屏掌握已确认营收（Completed Revenue）、近 6 个月营收与管线趋势柱状图、项目组合状态分布条、项目彩色进度条与逾期/临期提醒。
+- **实时营收与可视化分析看板（Dashboard）** —— 一屏掌握已确认营收（Completed Revenue）、动态滚动近 6 个月营收与管线趋势柱状图（真实 `/dashboard` 按数据库时间戳以整数分精度聚合，`/demo` 显式标注演示基线）、项目组合状态分布条、项目彩色进度条与逾期/临期提醒。
 - **统一客户档案（Clients）** —— 支持按姓名/公司/邮箱实时检索，自动汇总每位客户的关联项目数与合同总额，并在数据库层防止误删仍有关联项目的客户。
 - **项目进度与侧滑详情抽屉（Projects）** —— 支持关键词搜索与状态筛选；点击任意项目即可打开右侧详情抽屉，直接查看预算排期、修改项目状态并勾选下属交付任务实时联动进度条。
 - **任务协同与双视图切换（Tasks · 列表 + Kanban 看板）** —— 支持关键词与优先级筛选，一键切换**列表视图**与三列 **Kanban 看板视图**（待办 / 进行中 / 已完成），状态流转实时联动仪表盘指标。
@@ -80,7 +80,7 @@
 
 - **数据库级多租户隔离**：`profiles`、`clients`、`projects`、`tasks` 四张核心表全部启用 PostgreSQL 行级安全策略（RLS）及复合租户外键约束；即便由 AI 工作流代用户写入数据，也严格受当前租户 Session 与数据库 RLS 双重约束。
 - **服务端优先的安全边界**：所有受保护页面和 AI Server Actions 均通过服务端 `getUser()` 校验会话，默认 fail-closed；内置防开放重定向、防账号枚举与环境变量防密钥泄露校验。
-- **全链路自动化测试与 CI**：包含 43 个单元测试与组件测试文件（319 个用例全绿，覆盖 CRM、鉴权、RBAC 权限、Stripe Webhook 验签与幂等、AI Structured Output、报价单 SOW 导出、BYOK/SSRF 防护、限流、暗黑主题与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
+- **全链路自动化测试与 CI**：包含 44 个单元测试与组件测试文件（322 个用例全绿，覆盖 CRM、鉴权、RBAC 权限、Stripe Webhook 验签与幂等、动态 6 个月营收聚合、AI Structured Output、报价单 SOW 导出、BYOK/SSRF 防护、限流、暗黑主题与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
 
 ```mermaid
 flowchart LR
@@ -100,8 +100,25 @@ flowchart LR
 | AI 工程能力   | OpenAI 兼容 Structured Outputs（`json_schema` + `json_object` 自动回退）、BYOK + SSRF 防护、Zod 强校验、限流与沙盒降级 |
 | 样式与组件    | Tailwind CSS v4、shadcn/ui、Lucide Icons、深浅主题切换、`Cmd+K` 命令面板、EN/中文双语切换                              |
 | 数据库与鉴权  | PostgreSQL (Supabase)、`@supabase/ssr`、Row Level Security (RLS)                                                       |
-| 自动化测试    | Vitest（43 个测试套件 / 319 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                   |
+| 自动化测试    | Vitest（44 个测试套件 / 322 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                   |
 | 工程质量与 CI | ESLint (Flat Config)、Prettier、TypeScript 严格类型检查、GitHub Actions                                                |
+
+## 项目目录结构
+
+```text
+clientflow/
+├── src/
+│   ├── app/                  # App Router 页面与接口（(app) 工作台、/demo、/auth、/api/ai、/api/stripe）
+│   ├── components/           # 营收趋势图表、AI 立项工作台、Kanban 看板、RBAC、订阅计费与主题切换
+│   ├── lib/                  # Supabase 客户端、Zod 校验、动态营收聚合、AI/BYOK/SSRF、SOW 导出、Stripe
+│   └── types/                # 数据库与业务领域共享 TypeScript 类型
+├── supabase/migrations/      # PostgreSQL 表结构、RLS 策略、复合租户外键与 Stripe 幂等账本
+├── tests/
+│   ├── unit/                 # 44 个 Vitest 单元与组件测试套件（322 个通过用例）
+│   ├── db/                   # 真实 PostgreSQL 17 RLS 与触发器集成测试
+│   └── e2e/                  # Playwright 端到端验收用例
+└── docs/                     # 架构与安全边界说明、界面演示截图
+```
 
 ## 快速启动
 
@@ -162,4 +179,5 @@ ClientFlow 可直接作为生产级底座，用于快速定制交付：
 
 承接企业 AI 工作流、SaaS MVP 及内部管理系统定制开发：
 
+- **个人站**：[www.chengxiaoming.dev](https://www.chengxiaoming.dev)
 - **Upwork**：[在 Upwork 上联系我](https://www.upwork.com/freelancers/~01e79ad52fe73d607e)

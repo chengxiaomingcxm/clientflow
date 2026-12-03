@@ -49,7 +49,11 @@ async function DashboardView({ user }: { user: AuthenticatedUser }) {
       </header>
 
       {result.ok ? (
-        <DashboardOverview metrics={result.metrics} />
+        <DashboardOverview
+          metrics={result.metrics}
+          monthlySeries={result.monthlySeries}
+          analyticsProjects={result.analyticsProjects}
+        />
       ) : (
         <AuthNotice
           title="Dashboard is unavailable"

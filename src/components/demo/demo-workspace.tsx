@@ -723,11 +723,13 @@ export function DemoWorkspace() {
                 />
               </section>
 
-              {/* 营收趋势图 & 项目状态分布 */}
+              {/* 营收趋势图 & 项目状态分布（Demo 模式：动态滚动近 6 个月 + 显式标注演示基线） */}
               <RevenueAnalyticsCharts
+                mode="demo"
                 completedRevenue={metrics.completedRevenue}
                 pipelineValue={metrics.pipelineValue}
                 projects={projects}
+                referenceDate={DEMO_TODAY}
               />
 
               <div className="grid gap-6 lg:grid-cols-2">
