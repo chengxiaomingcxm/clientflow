@@ -1,25 +1,36 @@
 "use client";
 
 import {
+  ArrowRight,
   CheckSquare,
+  ChevronRight,
+  Columns3,
   CreditCard,
+  DollarSign,
   FolderKanban,
   LayoutDashboard,
+  List,
   Lock,
+  Search,
   ShieldCheck,
   Sparkles,
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { AiIntakeWorkbench, type AnalyzeHandlerResult } from "@/components/ai/ai-intake-workbench";
+import { RevenueAnalyticsCharts } from "@/components/dashboard/revenue-analytics-charts";
+import { DemoCommandPalette } from "@/components/demo/demo-command-palette";
+import { DemoGuidedTour, type GuidedTourProgress } from "@/components/demo/demo-guided-tour";
+import { DemoProjectDrawer } from "@/components/demo/demo-project-drawer";
 import { useLocale } from "@/components/i18n/locale-provider";
 import { LocaleToggle } from "@/components/i18n/locale-toggle";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
 import { TaskPriorityBadge, TaskStatusBadge } from "@/components/tasks/task-badges";
 import { PermissionsMatrix } from "@/components/team/permissions-matrix";
 import { RoleBadge } from "@/components/team/role-badge";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,7 +62,13 @@ import { calculateProjectProgress } from "@/lib/projects/progress";
 import { cn } from "@/lib/utils";
 import type { AiByokOverride, AiIntakeCommitInput } from "@/lib/validation/ai-intake";
 import { ASSIGNABLE_ROLES } from "@/lib/validation/team";
-import type { SubscriptionPlan, TeamRole } from "@/types/database";
+import type {
+  ProjectStatus,
+  SubscriptionPlan,
+  TaskPriority,
+  TaskStatus,
+  TeamRole,
+} from "@/types/database";
 
 type DemoTab = "dashboard" | "ai-intake" | "clients" | "projects" | "tasks" | "team" | "billing";
 
@@ -103,9 +120,37 @@ export function DemoWorkspace() {
   const [inviteName, setInviteName] = useState("");
   const [inviteRole, setInviteRole] = useState<Exclude<TeamRole, "owner">>("member");
 
+  // 商业交互增强状态：搜索、筛选、任务看板、项目详情抽屉、命令面板与 30 秒体验进度
+  const [clientSearch, setClientSearch] = useState("");
+  const [projectSearch, setProjectSearch] = useState("");
+  const [projectStatusFilter, setProjectStatusFilter] = useState<"all" | ProjectStatus>("all");
+  const [taskSearch, setTaskSearch] = useState("");
+  const [taskPriorityFilter, setTaskPriorityFilter] = useState<"all" | TaskPriority>("all");
+  const [taskViewMode, setTaskViewMode] = useState<"list" | "kanban">("list");
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [tourProgress, setTourProgress] = useState<GuidedTourProgress>({
+    triedAiIntake: false,
+    triedRbacGuard: false,
+    triedPlanLimit: false,
+  });
+
+  const isZh = locale === "zh";
+  const canWriteProjects = hasPermission(demoRole, "projects:write");
   const canWriteTasks = hasPermission(demoRole, "tasks:write");
   const canManageTeam = hasPermission(demoRole, "team:manage");
   const canManageBilling = hasPermission(demoRole, "billing:manage");
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const planDef = getPlanDefinition(demoPlan);
   const clientLimit = checkResourceLimit(demoPlan, "clients", clients.length);
@@ -122,6 +167,76 @@ export function DemoWorkspace() {
       }),
     [clients, projects, tasks],
   );
+
+  const selectedProject = useMemo(
+    () => projects.find((p) => p.id === selectedProjectId) ?? null,
+    [projects, selectedProjectId],
+  );
+
+  const filteredClients = useMemo(() => {
+    const q = clientSearch.trim().toLowerCase();
+    if (!q) return clients;
+    return clients.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        (c.company ?? "").toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q),
+    );
+  }, [clients, clientSearch]);
+
+  const filteredProjects = useMemo(() => {
+    const q = projectSearch.trim().toLowerCase();
+    return projects.filter((p) => {
+      if (projectStatusFilter !== "all" && p.status !== projectStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return p.name.toLowerCase().includes(q) || p.clientName.toLowerCase().includes(q);
+    });
+  }, [projects, projectSearch, projectStatusFilter]);
+
+  const filteredTasks = useMemo(() => {
+    const q = taskSearch.trim().toLowerCase();
+    return tasks.filter((t) => {
+      if (taskPriorityFilter !== "all" && t.priority !== taskPriorityFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return t.title.toLowerCase().includes(q) || t.projectName.toLowerCase().includes(q);
+    });
+  }, [tasks, taskSearch, taskPriorityFilter]);
+
+  function handleRoleChange(nextRole: TeamRole) {
+    setDemoRole(nextRole);
+    if (nextRole === "viewer") {
+      setTourProgress((prev) => ({ ...prev, triedRbacGuard: true }));
+    }
+  }
+
+  function handlePlanDropdownChange(nextPlan: SubscriptionPlan) {
+    setDemoPlan(nextPlan);
+    if (nextPlan === "free" || nextPlan === "agency") {
+      setTourProgress((prev) => ({ ...prev, triedPlanLimit: true }));
+    }
+  }
+
+  function handleProjectStatusChange(projectId: string, nextStatus: ProjectStatus) {
+    if (!canWriteProjects) return;
+    setProjects((current) =>
+      current.map((project) =>
+        project.id === projectId
+          ? { ...project, status: nextStatus, updatedAt: new Date().toISOString() }
+          : project,
+      ),
+    );
+  }
+
+  function setTaskStatus(taskId: string, nextStatus: TaskStatus) {
+    if (!canWriteTasks) return;
+    setTasks((current) =>
+      current.map((task) => (task.id === taskId ? { ...task, status: nextStatus } : task)),
+    );
+  }
 
   function toggleTaskDone(taskId: string) {
     if (!canWriteTasks) return;
@@ -143,11 +258,23 @@ export function DemoWorkspace() {
     setIntakeSuccessNotice(null);
     setBillingNotice(null);
     setTeamNotice(null);
+    setClientSearch("");
+    setProjectSearch("");
+    setProjectStatusFilter("all");
+    setTaskSearch("");
+    setTaskPriorityFilter("all");
+    setSelectedProjectId(null);
+    setTourProgress({
+      triedAiIntake: false,
+      triedRbacGuard: false,
+      triedPlanLimit: false,
+    });
   }
 
   function handleDemoPlanSwitch(targetPlan: SubscriptionPlan) {
     if (!canManageBilling) return;
     setDemoPlan(targetPlan);
+    setTourProgress((prev) => ({ ...prev, triedPlanLimit: true }));
     const target = getPlanDefinition(targetPlan);
 
     if (targetPlan !== "free") {
@@ -298,6 +425,7 @@ export function DemoWorkspace() {
     setClients((current) => [newClient, ...current]);
     setProjects((current) => [newProject, ...current]);
     setTasks((current) => [...newTasks, ...current]);
+    setTourProgress((prev) => ({ ...prev, triedAiIntake: true }));
     setIntakeSuccessNotice(
       locale === "zh"
         ? `已添加「${newProject.name}」（${formatProjectValue(newProject.value)}）及 ${newTasks.length} 条交付任务到演示工作台。`
@@ -310,7 +438,7 @@ export function DemoWorkspace() {
 
   return (
     <div className="flex min-h-screen flex-1 flex-col">
-      {/* 顶部 Demo 控制台：实时切换 RBAC 角色与 Stripe 套餐 */}
+      {/* 顶部 Demo 控制台：实时切换 RBAC 角色、Stripe 套餐、快捷搜索与主题 */}
       <div className="border-b bg-muted/40">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-6">
           <p className="text-muted-foreground">
@@ -319,12 +447,25 @@ export function DemoWorkspace() {
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCommandOpen(true)}
+              aria-label={isZh ? "打开快捷命令面板" : "Open command palette"}
+              className="gap-1.5 text-xs text-muted-foreground"
+            >
+              <Search className="size-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{isZh ? "搜索" : "Search"}</span>
+              <kbd className="rounded border bg-muted px-1 py-0.5 font-mono text-[10px]">⌘K</kbd>
+            </Button>
+
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>{locale === "zh" ? "体验角色:" : "Viewing as:"}</span>
               <select
                 aria-label="Demo role switcher"
                 value={demoRole}
-                onChange={(e) => setDemoRole(e.target.value as TeamRole)}
+                onChange={(e) => handleRoleChange(e.target.value as TeamRole)}
                 className={COMPACT_SELECT_CLASS}
               >
                 {TEAM_ROLES.map((role) => (
@@ -340,7 +481,7 @@ export function DemoWorkspace() {
               <select
                 aria-label="Demo plan switcher"
                 value={demoPlan}
-                onChange={(e) => setDemoPlan(e.target.value as SubscriptionPlan)}
+                onChange={(e) => handlePlanDropdownChange(e.target.value as SubscriptionPlan)}
                 className={COMPACT_SELECT_CLASS}
               >
                 {SUBSCRIPTION_PLANS.map((plan) => (
@@ -351,6 +492,7 @@ export function DemoWorkspace() {
               </select>
             </label>
 
+            <ThemeToggle />
             <LocaleToggle />
             <Button type="button" variant="outline" size="sm" onClick={resetDemo}>
               {messages.demo.resetSampleData}
@@ -364,11 +506,20 @@ export function DemoWorkspace() {
 
       <div className="flex flex-1 flex-col md:flex-row">
         {/* 桌面端 SaaS 左侧边栏 */}
-        <aside className="hidden w-64 shrink-0 flex-col justify-between border-r bg-muted/20 px-4 py-6 md:flex">
+        <aside className="hidden w-64 shrink-0 flex-col justify-between border-r bg-sidebar px-4 py-6 md:flex">
           <div className="space-y-8">
             <div className="flex items-center justify-between px-2.5">
-              <Link href="/" className="text-base font-semibold tracking-tight">
-                ClientFlow
+              <Link
+                href="/"
+                className="flex items-center gap-2 text-base font-semibold tracking-tight"
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex size-6 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground shadow-xs"
+                >
+                  CF
+                </span>
+                <span>ClientFlow</span>
               </Link>
             </div>
 
@@ -388,8 +539,8 @@ export function DemoWorkspace() {
                       className={cn(
                         "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors",
                         activeTab === tab.id
-                          ? "bg-muted font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                          ? "bg-primary/10 font-medium text-primary"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                       )}
                     >
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -414,8 +565,8 @@ export function DemoWorkspace() {
                       className={cn(
                         "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors",
                         activeTab === tab.id
-                          ? "bg-muted font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                          ? "bg-primary/10 font-medium text-primary"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                       )}
                     >
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -520,6 +671,20 @@ export function DemoWorkspace() {
                 </Alert>
               ) : null}
 
+              {/* 30 秒交互体验引导条 */}
+              <DemoGuidedTour
+                progress={tourProgress}
+                onStartAiIntake={() => setActiveTab("ai-intake")}
+                onStartRbacTour={() => {
+                  handleRoleChange("viewer");
+                  setActiveTab("tasks");
+                }}
+                onStartBillingTour={() => {
+                  handlePlanDropdownChange("free");
+                  setActiveTab("billing");
+                }}
+              />
+
               <section
                 aria-label="Key metrics"
                 className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
@@ -532,23 +697,38 @@ export function DemoWorkspace() {
                       ? `${messages.demo.pipelinePrefix}${formatProjectValue(metrics.pipelineValue)}`
                       : `${messages.demo.pipelinePrefix} ${formatProjectValue(metrics.pipelineValue)}`
                   }
+                  icon={DollarSign}
+                  iconTone="bg-emerald-500/12 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300"
                 />
                 <MetricCard
                   label={messages.demo.totalClients}
                   value={String(metrics.totalClients)}
                   hint={messages.demo.sampleAgencyRoster}
+                  icon={Users}
+                  iconTone="bg-sky-500/12 text-sky-600 dark:bg-sky-400/15 dark:text-sky-300"
                 />
                 <MetricCard
                   label={messages.demo.activeProjects}
                   value={String(metrics.activeProjects)}
                   hint={messages.demo.activeProjectsHint}
+                  icon={FolderKanban}
+                  iconTone="bg-primary/12 text-primary"
                 />
                 <MetricCard
                   label={messages.demo.openTasks}
                   value={String(metrics.openTasks)}
                   hint={messages.demo.openTasksHint}
+                  icon={CheckSquare}
+                  iconTone="bg-amber-500/12 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300"
                 />
               </section>
+
+              {/* 营收趋势图 & 项目状态分布 */}
+              <RevenueAnalyticsCharts
+                completedRevenue={metrics.completedRevenue}
+                pipelineValue={metrics.pipelineValue}
+                projects={projects}
+              />
 
               <div className="grid gap-6 lg:grid-cols-2">
                 <Card>
@@ -556,33 +736,65 @@ export function DemoWorkspace() {
                     <CardTitle>
                       <h2>{messages.demo.recentProjects}</h2>
                     </CardTitle>
-                    <CardDescription>{messages.demo.recentProjectsDesc}</CardDescription>
+                    <CardDescription>
+                      {isZh
+                        ? "点击任意项目可打开右侧详情抽屉并实时勾选任务。"
+                        : "Progress updates live from tasks. Click any project to inspect details."}
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <ul className="divide-y">
                       {metrics.recentProjects.map((project) => (
                         <li key={project.id} className="py-3 first:pt-0 last:pb-0">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium">{project.name}</span>
-                                <ProjectStatusBadge status={project.status} />
+                          <button
+                            type="button"
+                            onClick={() => setSelectedProjectId(project.id)}
+                            className="group -mx-1.5 w-full space-y-2 rounded-lg p-1.5 text-left transition-colors hover:bg-muted/50"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-medium group-hover:text-primary">
+                                    {project.name}
+                                  </span>
+                                  <ProjectStatusBadge status={project.status} />
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  {project.clientName} · {formatProjectValue(project.value)}
+                                </p>
                               </div>
-                              <p className="text-xs text-muted-foreground">
-                                {project.clientName} · {formatProjectValue(project.value)}
-                              </p>
+                              <div className="flex items-center gap-2 text-right">
+                                <div>
+                                  <span className="text-sm font-semibold tabular-nums">
+                                    {`${project.progress.percentage}%`}
+                                  </span>
+                                  <p className="text-xs text-muted-foreground">
+                                    {project.progress.total === 0
+                                      ? messages.demo.noTasks
+                                      : `${project.progress.completed}/${project.progress.total} ${messages.demo.doneSuffix}`}
+                                  </p>
+                                </div>
+                                <ChevronRight
+                                  className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                                  aria-hidden="true"
+                                />
+                              </div>
                             </div>
-                            <div className="text-right">
-                              <span className="text-sm font-medium tabular-nums">
-                                {`${project.progress.percentage}%`}
-                              </span>
-                              <p className="text-xs text-muted-foreground">
-                                {project.progress.total === 0
-                                  ? messages.demo.noTasks
-                                  : `${project.progress.completed}/${project.progress.total} ${messages.demo.doneSuffix}`}
-                              </p>
+
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                              <div
+                                className={cn(
+                                  "h-full rounded-full transition-all duration-300",
+                                  project.progress.percentage === 100
+                                    ? "bg-emerald-500"
+                                    : project.status === "cancelled"
+                                      ? "bg-muted-foreground/30"
+                                      : "bg-primary",
+                                )}
+                                style={{ width: `${project.progress.percentage}%` }}
+                              />
                             </div>
-                          </div>
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -604,7 +816,7 @@ export function DemoWorkspace() {
                             <div className="space-y-0.5">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-medium">{item.title}</span>
-                                <span className="rounded border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                <span className="rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                                   {item.kind === "project"
                                     ? messages.demo.kindProject
                                     : messages.demo.kindTask}
@@ -616,8 +828,10 @@ export function DemoWorkspace() {
                             </div>
                             <span
                               className={cn(
-                                "text-xs font-medium tabular-nums",
-                                item.isOverdue ? "text-destructive" : "text-muted-foreground",
+                                "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+                                item.isOverdue
+                                  ? "bg-destructive/10 text-destructive"
+                                  : "bg-muted/60 text-muted-foreground",
                               )}
                             >
                               {item.isOverdue
@@ -659,20 +873,75 @@ export function DemoWorkspace() {
                   </Button>
                 ) : null}
               </header>
-              <ul className="space-y-3">
-                {clients.map((client) => (
-                  <li key={client.id}>
-                    <Card size="sm">
-                      <CardContent className="flex flex-wrap items-baseline justify-between gap-2">
-                        <span className="font-medium">{client.name}</span>
-                        <p className="text-sm text-muted-foreground">
-                          {[client.company, client.email, client.phone].filter(Boolean).join(" · ")}
-                        </p>
-                      </CardContent>
-                    </Card>
-                  </li>
-                ))}
-              </ul>
+
+              {/* 客户搜索栏 */}
+              <div className="relative max-w-md">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={clientSearch}
+                  onChange={(event) => setClientSearch(event.target.value)}
+                  placeholder={
+                    isZh
+                      ? "按姓名、公司或邮箱搜索客户..."
+                      : "Search clients by name, company, or email..."
+                  }
+                  aria-label={isZh ? "搜索客户" : "Search clients"}
+                  className="pl-9"
+                />
+              </div>
+
+              {filteredClients.length === 0 ? (
+                <Card size="sm">
+                  <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                    {isZh ? "没有匹配的客户记录。" : "No clients match your search."}
+                  </CardContent>
+                </Card>
+              ) : (
+                <ul className="space-y-3">
+                  {filteredClients.map((client) => {
+                    const linkedProjects = projects.filter((p) => p.clientId === client.id);
+                    const totalContract = linkedProjects
+                      .filter((p) => p.status !== "cancelled")
+                      .reduce((sum, p) => sum + p.value, 0);
+
+                    return (
+                      <li key={client.id}>
+                        <Card size="sm" className="transition-shadow hover:shadow-xs">
+                          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-medium">{client.name}</span>
+                                {client.company ? (
+                                  <span className="rounded-full border bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                    {client.company}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                {[client.email, client.phone].filter(Boolean).join(" · ")}
+                              </p>
+                            </div>
+
+                            <div className="text-right text-xs tabular-nums">
+                              <p className="font-semibold text-foreground">
+                                {formatProjectValue(totalContract)}
+                              </p>
+                              <p className="text-muted-foreground">
+                                {isZh
+                                  ? `${linkedProjects.length} 个关联项目`
+                                  : `${linkedProjects.length} linked project${linkedProjects.length === 1 ? "" : "s"}`}
+                              </p>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           ) : null}
 
@@ -682,80 +951,347 @@ export function DemoWorkspace() {
                 <h1 className="text-3xl font-semibold tracking-tight">
                   {messages.demo.projectsTitle}
                 </h1>
-                <p className="text-muted-foreground">{messages.demo.projectsSubtitle}</p>
+                <p className="text-muted-foreground">
+                  {isZh
+                    ? "支持关键词搜索与状态筛选；点击任意项目打开详情抽屉并联动任务进度。"
+                    : "Filter by status or keyword. Click any project card to open its detail drawer."}
+                </p>
               </header>
-              <ul className="space-y-3">
-                {projects.map((project) => {
-                  const progress = calculateProjectProgress(
-                    tasks.filter((task) => task.projectId === project.id),
-                  );
-                  return (
-                    <li key={project.id}>
-                      <Card size="sm">
-                        <CardContent className="flex flex-wrap items-center justify-between gap-4">
-                          <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="font-medium">{project.name}</span>
-                            <ProjectStatusBadge status={project.status} />
-                          </div>
-                          <p className="text-sm text-muted-foreground">
-                            {project.clientName} · {formatProjectValue(project.value)} ·{" "}
-                            {`${progress.percentage}%`} {messages.demo.percentDoneSuffix}
-                          </p>
-                        </CardContent>
-                      </Card>
-                    </li>
-                  );
-                })}
-              </ul>
+
+              {/* 项目搜索与状态过滤栏 */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    value={projectSearch}
+                    onChange={(event) => setProjectSearch(event.target.value)}
+                    placeholder={isZh ? "搜索项目名称或客户..." : "Search projects or clients..."}
+                    aria-label={isZh ? "搜索项目" : "Search projects"}
+                    className="pl-9"
+                  />
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label={isZh ? "按状态筛选项目" : "Filter projects by status"}
+                >
+                  {(["all", "planning", "in_progress", "completed", "cancelled"] as const).map(
+                    (status) => (
+                      <Button
+                        key={status}
+                        type="button"
+                        size="sm"
+                        variant={projectStatusFilter === status ? "default" : "outline"}
+                        onClick={() => setProjectStatusFilter(status)}
+                      >
+                        {status === "all"
+                          ? isZh
+                            ? "全部"
+                            : "All"
+                          : messages.projectStatus[status]}
+                      </Button>
+                    ),
+                  )}
+                </div>
+              </div>
+
+              {filteredProjects.length === 0 ? (
+                <Card size="sm">
+                  <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                    {isZh ? "当前筛选条件下暂无项目。" : "No projects match the current filter."}
+                  </CardContent>
+                </Card>
+              ) : (
+                <ul className="space-y-3">
+                  {filteredProjects.map((project) => {
+                    const progress = calculateProjectProgress(
+                      tasks.filter((task) => task.projectId === project.id),
+                    );
+                    return (
+                      <li key={project.id}>
+                        <Card size="sm" className="transition-shadow hover:shadow-sm">
+                          <CardContent>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedProjectId(project.id)}
+                              className="group w-full space-y-2.5 text-left"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-4">
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <span className="font-medium group-hover:text-primary">
+                                    {project.name}
+                                  </span>
+                                  <ProjectStatusBadge status={project.status} />
+                                </div>
+                                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                  <span className="tabular-nums">
+                                    {project.clientName} · {formatProjectValue(project.value)} ·{" "}
+                                    {`${progress.percentage}%`} {messages.demo.percentDoneSuffix}
+                                  </span>
+                                  <ChevronRight
+                                    className="size-4 transition-transform group-hover:translate-x-0.5"
+                                    aria-hidden="true"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                                <div
+                                  className={cn(
+                                    "h-full rounded-full transition-all duration-300",
+                                    progress.percentage === 100
+                                      ? "bg-emerald-500"
+                                      : project.status === "cancelled"
+                                        ? "bg-muted-foreground/30"
+                                        : "bg-primary",
+                                  )}
+                                  style={{ width: `${progress.percentage}%` }}
+                                />
+                              </div>
+                            </button>
+                          </CardContent>
+                        </Card>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           ) : null}
 
           {activeTab === "tasks" ? (
             <div className="space-y-6">
-              <header className="space-y-2">
-                <h1 className="text-3xl font-semibold tracking-tight">
-                  {messages.demo.tasksTitle}
-                </h1>
-                <p className="text-muted-foreground">{messages.demo.tasksSubtitle}</p>
+              <header className="flex flex-wrap items-end justify-between gap-4">
+                <div className="space-y-2">
+                  <h1 className="text-3xl font-semibold tracking-tight">
+                    {messages.demo.tasksTitle}
+                  </h1>
+                  <p className="text-muted-foreground">{messages.demo.tasksSubtitle}</p>
+                </div>
+
+                {/* 列表 / 看板 一键切换 */}
+                <div
+                  role="group"
+                  aria-label={isZh ? "任务视图切换" : "Task view mode"}
+                  className="inline-flex rounded-lg border bg-muted/40 p-1"
+                >
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={taskViewMode === "list" ? "default" : "ghost"}
+                    onClick={() => setTaskViewMode("list")}
+                  >
+                    <List className="size-3.5" aria-hidden="true" />
+                    {isZh ? "列表视图" : "List view"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={taskViewMode === "kanban" ? "default" : "ghost"}
+                    onClick={() => setTaskViewMode("kanban")}
+                  >
+                    <Columns3 className="size-3.5" aria-hidden="true" />
+                    {isZh ? "看板视图" : "Kanban board"}
+                  </Button>
+                </div>
               </header>
-              <ul aria-label="Demo tasks" className="space-y-3">
-                {tasks.map((task) => (
-                  <li key={task.id}>
-                    <Card size="sm">
-                      <CardContent className="flex flex-wrap items-center justify-between gap-4">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={cn(
-                                "font-medium",
-                                task.status === "done" && "text-muted-foreground line-through",
-                              )}
+
+              {/* 任务搜索与优先级过滤 */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="relative w-full max-w-sm">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    value={taskSearch}
+                    onChange={(event) => setTaskSearch(event.target.value)}
+                    placeholder={
+                      isZh ? "搜索任务标题或所属项目..." : "Search tasks or project names..."
+                    }
+                    aria-label={isZh ? "搜索任务" : "Search tasks"}
+                    className="pl-9"
+                  />
+                </div>
+
+                <div
+                  className="flex flex-wrap items-center gap-1.5"
+                  role="group"
+                  aria-label={isZh ? "按优先级筛选任务" : "Filter tasks by priority"}
+                >
+                  {(["all", "high", "medium", "low"] as const).map((priority) => (
+                    <Button
+                      key={priority}
+                      type="button"
+                      size="sm"
+                      variant={taskPriorityFilter === priority ? "default" : "outline"}
+                      onClick={() => setTaskPriorityFilter(priority)}
+                    >
+                      {priority === "all"
+                        ? isZh
+                          ? "全部优先级"
+                          : "All priorities"
+                        : messages.taskPriority[priority]}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {taskViewMode === "list" ? (
+                filteredTasks.length === 0 ? (
+                  <Card size="sm">
+                    <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                      {isZh ? "当前筛选条件下暂无任务。" : "No tasks match the current filter."}
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <ul aria-label="Demo tasks" className="space-y-3">
+                    {filteredTasks.map((task) => (
+                      <li key={task.id}>
+                        <Card size="sm">
+                          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={cn(
+                                    "font-medium",
+                                    task.status === "done" && "text-muted-foreground line-through",
+                                  )}
+                                >
+                                  {task.title}
+                                </span>
+                                <TaskStatusBadge status={task.status} />
+                                <TaskPriorityBadge priority={task.priority} />
+                              </div>
+                              <p className="text-sm text-muted-foreground">
+                                {task.projectName} · {messages.demo.duePrefix} {task.dueDate}
+                              </p>
+                            </div>
+
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={!canWriteTasks}
+                              title={!canWriteTasks ? "Viewer role is read-only" : undefined}
+                              onClick={() => toggleTaskDone(task.id)}
                             >
-                              {task.title}
-                            </span>
-                            <TaskStatusBadge status={task.status} />
-                            <TaskPriorityBadge priority={task.priority} />
-                          </div>
-                          <p className="text-sm text-muted-foreground">
-                            {task.projectName} · {messages.demo.duePrefix} {task.dueDate}
-                          </p>
+                              {task.status === "done"
+                                ? messages.demo.reopen
+                                : messages.demo.markDone}
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : (
+                /* 看板视图（To do / In progress / Done 三列流转） */
+                <div
+                  aria-label={isZh ? "任务看板视图" : "Task Kanban board"}
+                  className="grid gap-4 lg:grid-cols-3"
+                >
+                  {(
+                    [
+                      { status: "todo" as const, accent: "border-t-slate-400" },
+                      { status: "in_progress" as const, accent: "border-t-primary" },
+                      { status: "done" as const, accent: "border-t-emerald-500" },
+                    ] as const
+                  ).map((col) => {
+                    const colTasks = filteredTasks.filter((t) => t.status === col.status);
+                    return (
+                      <div
+                        key={col.status}
+                        className={cn(
+                          "flex flex-col gap-3 rounded-xl border border-t-4 bg-muted/25 p-3.5",
+                          col.accent,
+                        )}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-semibold">
+                            {messages.taskStatus[col.status]}
+                          </span>
+                          <span className="rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+                            {colTasks.length}
+                          </span>
                         </div>
 
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={!canWriteTasks}
-                          title={!canWriteTasks ? "Viewer role is read-only" : undefined}
-                          onClick={() => toggleTaskDone(task.id)}
-                        >
-                          {task.status === "done" ? messages.demo.reopen : messages.demo.markDone}
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  </li>
-                ))}
-              </ul>
+                        {colTasks.length === 0 ? (
+                          <p className="rounded-lg border border-dashed py-6 text-center text-xs text-muted-foreground">
+                            {isZh ? "暂无任务" : "No tasks"}
+                          </p>
+                        ) : (
+                          <div className="space-y-2.5">
+                            {colTasks.map((task) => (
+                              <Card key={task.id} size="sm" className="bg-card">
+                                <CardContent className="space-y-2.5 p-3">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p
+                                      className={cn(
+                                        "text-sm leading-snug font-medium",
+                                        task.status === "done" &&
+                                          "text-muted-foreground line-through",
+                                      )}
+                                    >
+                                      {task.title}
+                                    </p>
+                                    <TaskPriorityBadge priority={task.priority} />
+                                  </div>
+
+                                  <p className="text-xs text-muted-foreground">
+                                    {task.projectName} · {messages.demo.duePrefix} {task.dueDate}
+                                  </p>
+
+                                  <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
+                                    {task.status === "todo" ? (
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="outline"
+                                        disabled={!canWriteTasks}
+                                        onClick={() => setTaskStatus(task.id, "in_progress")}
+                                      >
+                                        {isZh ? "开始执行" : "Start"}
+                                        <ArrowRight className="size-3" aria-hidden="true" />
+                                      </Button>
+                                    ) : null}
+                                    {task.status !== "done" ? (
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="secondary"
+                                        disabled={!canWriteTasks}
+                                        onClick={() => setTaskStatus(task.id, "done")}
+                                      >
+                                        {messages.demo.markDone}
+                                      </Button>
+                                    ) : (
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="outline"
+                                        disabled={!canWriteTasks}
+                                        onClick={() => setTaskStatus(task.id, "todo")}
+                                      >
+                                        {messages.demo.reopen}
+                                      </Button>
+                                    )}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : null}
 
@@ -862,7 +1398,7 @@ export function DemoWorkspace() {
                             <span className="font-medium">{member.fullName}</span>
                             <RoleBadge role={member.role} />
                             {member.status === "invited" ? (
-                              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
                                 Pending invite
                               </span>
                             ) : null}
@@ -999,7 +1535,7 @@ export function DemoWorkspace() {
                             <h3>{plan.name}</h3>
                           </CardTitle>
                           {isCurrent ? (
-                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
                               Current plan
                             </span>
                           ) : null}
@@ -1076,15 +1612,58 @@ export function DemoWorkspace() {
           ) : null}
         </main>
       </div>
+
+      {/* 项目详情侧滑抽屉 */}
+      <DemoProjectDrawer
+        project={selectedProject}
+        tasks={tasks}
+        canWriteProjects={canWriteProjects}
+        canWriteTasks={canWriteTasks}
+        onChangeStatus={handleProjectStatusChange}
+        onToggleTaskDone={toggleTaskDone}
+        onClose={() => setSelectedProjectId(null)}
+      />
+
+      {/* 全局快捷命令面板（Cmd/Ctrl + K） */}
+      <DemoCommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        clients={clients}
+        projects={projects}
+        tasks={tasks}
+        onNavigateTab={setActiveTab}
+        onOpenProject={(projectId) => setSelectedProjectId(projectId)}
+        onResetDemo={resetDemo}
+      />
     </div>
   );
 }
 
-function MetricCard({ label, value, hint }: { label: string; value: string; hint: string }) {
+function MetricCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  iconTone,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  icon: typeof DollarSign;
+  iconTone: string;
+}) {
   return (
-    <Card size="sm">
+    <Card size="sm" className="transition-shadow hover:shadow-sm">
       <CardHeader>
-        <CardDescription>{label}</CardDescription>
+        <div className="flex items-center justify-between gap-2">
+          <CardDescription>{label}</CardDescription>
+          <span
+            aria-hidden="true"
+            className={cn("inline-flex size-7 items-center justify-center rounded-md", iconTone)}
+          >
+            <Icon className="size-3.5" />
+          </span>
+        </div>
         <CardTitle className="text-2xl font-semibold tabular-nums">{value}</CardTitle>
       </CardHeader>
       <CardContent>

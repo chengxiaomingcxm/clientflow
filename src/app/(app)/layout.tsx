@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { LocaleToggle } from "@/components/i18n/locale-toggle";
 import { AppNav } from "@/components/layout/app-nav";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DEFAULT_AUTHENTICATED_PATH, buildLoginPath } from "@/lib/auth/redirect";
 import { PATHNAME_HEADER } from "@/lib/auth/request-path";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
@@ -42,13 +43,25 @@ function AuthenticatedShell({
       </a>
 
       {/* 桌面端左侧边栏 */}
-      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r bg-muted/20 px-4 py-6 md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r bg-sidebar px-4 py-6 md:flex">
         <div className="space-y-8">
           <div className="flex items-center justify-between px-2.5">
-            <Link href="/dashboard" className="text-base font-semibold tracking-tight">
-              ClientFlow
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2 text-base font-semibold tracking-tight"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-6 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground shadow-xs"
+              >
+                CF
+              </span>
+              <span>ClientFlow</span>
             </Link>
-            <LocaleToggle />
+            <div className="flex items-center gap-0.5">
+              <ThemeToggle />
+              <LocaleToggle />
+            </div>
           </div>
 
           <AppNav variant="sidebar" />
@@ -68,13 +81,23 @@ function AuthenticatedShell({
       </aside>
 
       {/* 移动端顶部导航条 */}
-      <header className="border-b md:hidden">
+      <header className="border-b bg-sidebar md:hidden">
         <div className="space-y-3 px-4 py-3">
           <div className="flex items-center justify-between gap-2">
-            <Link href="/dashboard" className="font-semibold tracking-tight">
-              ClientFlow
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2 font-semibold tracking-tight"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-6 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground"
+              >
+                CF
+              </span>
+              <span>ClientFlow</span>
             </Link>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
+              <ThemeToggle />
               <LocaleToggle />
               <SignOutButton />
             </div>

@@ -13,35 +13,43 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/dashboard.png" alt="ClientFlow Dashboard showing completed revenue, pipeline value, live project progress, upcoming deadlines, and AI Intake entry" width="100%" />
+  <img src="docs/screenshots/dashboard.png" alt="ClientFlow Dashboard showing 30-second guided tour, revenue and pipeline velocity chart, portfolio breakdown, live project progress bars, and upcoming deadlines" width="100%" />
 </p>
 
 ## What Problem Does ClientFlow Solve?
 
 Freelancers and boutique agencies waste hours copying client emails into spreadsheets, breaking
-down vague requests into tasks, and reconciling pipeline revenue manually. ClientFlow combines
-**AI-powered project intake** with a production-grade multi-tenant CRM:
+down vague requests into tasks, drafting SOW proposals by hand, and reconciling pipeline revenue.
+ClientFlow combines **AI-powered project intake & SOW generation** with a production-grade
+multi-tenant CRM:
 
-- **✨ AI Brief-to-Project Intake (`/ai-intake` & `/demo`)** — Paste any unstructured client
-  email, RFP, or meeting note (English or Chinese). ClientFlow extracts a structured client
-  profile, project budget & dates, prioritized deliverable tasks, scope assumptions, and
-  commercial risk flags — all editable in a **human-in-the-loop review workbench** before saving.
-- **Centralized Client Directory** — Keep contact details, notes, and linked project history in
-  one place, with relational safeguards that prevent accidental deletion of active clients.
-- **Projects with Live Progress** — Track project status, budgets, and timelines while progress
-  percentages recalculate automatically from task completion.
-- **Actionable Task Tracking** — Organize deliverables by priority and due date, with quick
-  status toggles that immediately update project progress and dashboard metrics.
+- **✨ AI Brief-to-Project Intake & Proposal Export (`/ai-intake` & `/demo`)** — Paste any
+  unstructured client email, RFP, or meeting note (English or Chinese). ClientFlow runs a 4-stage
+  structured extraction pipeline to produce a client profile, budget & timeline, prioritized tasks,
+  scope assumptions, and commercial risks — editable in a **human-in-the-loop review workbench**
+  with one-click **SOW / Commercial Proposal export (PDF print preview + Markdown copy/download +
+  40/30/30 payment milestones)**.
+- **Real-Time Revenue Dashboard & Visual Analytics** — Track confirmed revenue, active pipeline
+  velocity over 6 months, portfolio status breakdown, visual project progress bars, and
+  overdue/upcoming deadlines at a glance.
+- **Centralized Client Directory** — Search clients by name, company, or email, inspect linked
+  project counts and contract totals, and prevent accidental deletion of active clients at the DB
+  layer.
+- **Projects with Live Progress & Detail Drawer** — Filter projects by status or keyword, inspect
+  animated progress bars, and click any project to open a slide-over detail drawer to update status
+  and toggle deliverables inline.
+- **Actionable Task Tracking (List + Kanban Board)** — Search and filter by priority, switch
+  between **List view** and a 3-column **Kanban board** (`To do` / `In progress` / `Done`), and
+  watch project progress and dashboard metrics recalculate live.
 - **🛡️ Team & Roles (RBAC) (`/team` & `/demo`)** — Invite teammates, assign granular roles
   (`Owner`, `Admin`, `Member`, `Viewer`), inspect the live permissions matrix, and enforce
   read-only/owner guards on both UI and Server Actions.
 - **💳 Stripe Subscriptions & Billing (`/billing` & `/demo`)** — Full Stripe Checkout, Customer
   Portal, signed Webhook (`/api/stripe/webhook` with PostgreSQL idempotency ledger), plan usage
   quotas (`Free`, `Pro`, `Agency`), and synced invoice history.
-- **Real-Time Revenue Dashboard** — Track completed revenue, active pipeline value, open
-  workload, and overdue/upcoming deadlines at a glance.
-- **Bilingual Web UI (EN / 简体中文)** — Instant one-click language toggle persisted in the
-  browser across the landing page, interactive demo, AI intake workbench, and navigation.
+- **Polished SaaS UX (Dark Mode · `Cmd/Ctrl + K` · Bilingual EN/ZH · Guided Tour)** — Instant
+  light/dark theme toggle, global quick command palette, one-click EN/简体中文 language switch, and
+  a 30-second interactive guided tour in `/demo`.
 
 ## AI Brief-to-Project Intake (Human-in-the-Loop)
 
@@ -91,13 +99,17 @@ Production-ready monetization and team access control out of the box:
 
 ## Interface Preview
 
-| Projects & Budgets                              | Tasks & Live Status Toggles               |
-| ----------------------------------------------- | ----------------------------------------- |
-| ![Projects view](docs/screenshots/projects.png) | ![Tasks view](docs/screenshots/tasks.png) |
+| SaaS Landing Page & Interactive Preview       | Tasks Kanban Board & Priority Filters     |
+| --------------------------------------------- | ----------------------------------------- |
+| ![Landing page](docs/screenshots/landing.png) | ![Tasks view](docs/screenshots/tasks.png) |
 
-| Client Directory                              | Responsive Mobile View                                                                                            |
-| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| ![Clients view](docs/screenshots/clients.png) | <p align="center"><img src="docs/screenshots/mobile-dashboard.png" alt="Mobile Dashboard view" width="240" /></p> |
+| Projects with Filters & Progress Bars           | Client Directory & Contract Totals            |
+| ----------------------------------------------- | --------------------------------------------- |
+| ![Projects view](docs/screenshots/projects.png) | ![Clients view](docs/screenshots/clients.png) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-dashboard.png" alt="Responsive Mobile Dashboard view" width="260" />
+</p>
 
 ## Engineering & Delivery Highlights
 
@@ -107,10 +119,11 @@ Production-ready monetization and team access control out of the box:
 - **Server-First Security Boundary** — Protected routes and AI Server Actions verify sessions
   server-side via `getUser()` with fail-closed redirects, shared Zod input validation,
   open-redirect protection, no account enumeration, and secret-key leak prevention.
-- **Full-Stack Automated Verification** — Backed by 41 Vitest unit/component test suites (313
+- **Full-Stack Automated Verification** — Backed by 43 Vitest unit/component test suites (319
   passing tests covering CRM, auth, RBAC, Stripe webhook verification & idempotency, AI structured
-  outputs, BYOK/SSRF guardrails, rate limiting, actions & bilingual UI), real PostgreSQL 17 RLS
-  integration tests, Playwright E2E tests, and a 4-job GitHub Actions CI pipeline.
+  outputs, SOW proposal export, BYOK/SSRF guardrails, rate limiting, dark mode & bilingual UI),
+  real PostgreSQL 17 RLS integration tests, Playwright E2E tests, and a 4-job GitHub Actions CI
+  pipeline.
 
 ```mermaid
 flowchart LR
@@ -129,9 +142,9 @@ For full database schema, AI security guardrails, route maps, and test architect
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Framework       | Next.js 16 (App Router), React 19, TypeScript                                                                                                          |
 | AI Engineering  | OpenAI-compatible Structured Outputs (`json_schema` + `json_object` fallback), BYOK + SSRF guardrails, Zod validation, rate limiting, sandbox fallback |
-| Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons, Bilingual EN/ZH UI                                                                                           |
+| Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons, Light/Dark Theme, `Cmd+K` Palette, Bilingual EN/ZH UI                                                        |
 | Database & Auth | PostgreSQL (Supabase), `@supabase/ssr`, Row Level Security                                                                                             |
-| Testing         | Vitest (313 unit tests), PostgreSQL 17 RLS suite, Playwright E2E                                                                                       |
+| Testing         | Vitest (319 unit tests across 43 suites), PostgreSQL 17 RLS suite, Playwright E2E                                                                      |
 | Quality & CI    | ESLint (flat config), Prettier, TypeScript strict check, GitHub Actions                                                                                |
 
 ## Quick Start

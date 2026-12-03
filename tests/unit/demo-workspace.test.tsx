@@ -175,4 +175,69 @@ describe("DemoWorkspace", () => {
 
     expect(screen.getByText("newdev@clientflow.studio")).toBeInTheDocument();
   });
+
+  it("opens the project detail drawer, filters projects, and switches Tasks to Kanban board", () => {
+    render(<DemoWorkspace />);
+
+    // Guided tour is visible on Dashboard
+    expect(screen.getByText("30-Second Guided Tour")).toBeInTheDocument();
+
+    // Open project detail drawer from Projects tab after filtering
+    fireEvent.click(screen.getByRole("button", { name: "Projects" }));
+    fireEvent.change(screen.getByLabelText("Search projects"), {
+      target: { value: "Brand & Marketing" },
+    });
+    expect(screen.queryByText("Patient Intake Portal")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Brand & Marketing Redesign/i }));
+    expect(
+      screen.getByRole("dialog", { name: /Project details: Brand & Marketing Redesign/i }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close project details" }));
+
+    // Switch Tasks tab to Kanban view and advance a task
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    fireEvent.click(screen.getByRole("button", { name: "Kanban board" }));
+    expect(screen.getByLabelText("Task Kanban board")).toBeInTheDocument();
+  });
+
+  it("opens the quick command palette via Cmd/Ctrl+K and previews SOW proposals in AI Intake", async () => {
+    const mockProposal = parseBriefHeuristically(SAMPLE_BRIEFS[0].content, DEMO_TODAY);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: true,
+          proposal: mockProposal,
+          meta: {
+            mode: "sandbox",
+            keySource: "sandbox",
+            model: "deterministic-intake-v1",
+            latencyMs: 8,
+            usage: null,
+            notice: "Sandbox mode",
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    render(<DemoWorkspace />);
+
+    // Trigger Cmd+K command palette and jump to AI Intake
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    expect(screen.getByRole("dialog", { name: "Quick Command Palette" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Jump to AI Project Intake" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /Generate Structured Plan/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Review & Edit Structured Proposal/i)).toBeInTheDocument();
+    });
+
+    // Open SOW Proposal Preview modal
+    fireEvent.click(screen.getByRole("button", { name: /Preview Proposal \/ PDF/i }));
+    expect(
+      screen.getByRole("dialog", { name: "Client Commercial Proposal Preview" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Suggested Payment Schedule/i)).toBeInTheDocument();
+  });
 });

@@ -1,5 +1,7 @@
+import { CheckSquare, DollarSign, FolderKanban, Users } from "lucide-react";
 import Link from "next/link";
 
+import { RevenueAnalyticsCharts } from "@/components/dashboard/revenue-analytics-charts";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,9 +10,7 @@ import { formatProjectValue } from "@/lib/projects/form-state";
 import { cn } from "@/lib/utils";
 
 /**
- * 仪表盘主视图组件（Phase 5）。
- * 展示 Completed Revenue、Pipeline Value、Total Clients、Active Projects、Open Tasks、
- * Recent Projects 与 Upcoming Deadlines。
+ * 仪表盘主视图组件（含 KPI 图标卡、近 6 个月营收趋势图表、进度条与临期提醒）。
  */
 export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
   return (
@@ -21,26 +21,44 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
           value={formatProjectValue(metrics.completedRevenue)}
           hint={`Pipeline: ${formatProjectValue(metrics.pipelineValue)}`}
           href="/projects?status=completed"
+          icon={DollarSign}
+          iconTone="bg-emerald-500/12 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300"
         />
         <KpiCard
           label="Total clients"
           value={String(metrics.totalClients)}
           hint="All active client records"
           href="/clients"
+          icon={Users}
+          iconTone="bg-sky-500/12 text-sky-600 dark:bg-sky-400/15 dark:text-sky-300"
         />
         <KpiCard
           label="Active projects"
           value={String(metrics.activeProjects)}
           hint="Planning, in progress & on hold"
           href="/projects"
+          icon={FolderKanban}
+          iconTone="bg-primary/12 text-primary"
         />
         <KpiCard
           label="Open tasks"
           value={String(metrics.openTasks)}
           hint="To do & in progress"
           href="/tasks"
+          icon={CheckSquare}
+          iconTone="bg-amber-500/12 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300"
         />
       </section>
+
+      <RevenueAnalyticsCharts
+        completedRevenue={metrics.completedRevenue}
+        pipelineValue={metrics.pipelineValue}
+        projects={metrics.recentProjects.map((project) => ({
+          status: project.status,
+          value: project.value,
+          dueDate: project.dueDate,
+        }))}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
@@ -81,7 +99,7 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
             ) : (
               <ul aria-label="Recent projects" className="divide-y">
                 {metrics.recentProjects.map((project) => (
-                  <li key={project.id} className="py-3 first:pt-0 last:pb-0">
+                  <li key={project.id} className="space-y-2 py-3.5 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -101,7 +119,7 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
                       </div>
 
                       <div className="text-right">
-                        <span className="text-sm font-medium tabular-nums">
+                        <span className="text-sm font-semibold tabular-nums">
                           {`${project.progress.percentage}%`}
                         </span>
                         <p className="text-xs text-muted-foreground">
@@ -110,6 +128,21 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
                             : `${project.progress.completed}/${project.progress.total} done`}
                         </p>
                       </div>
+                    </div>
+
+                    {/* 可视化进度条 */}
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all duration-300",
+                          project.progress.percentage === 100
+                            ? "bg-emerald-500"
+                            : project.status === "cancelled"
+                              ? "bg-muted-foreground/30"
+                              : "bg-primary",
+                        )}
+                        style={{ width: `${project.progress.percentage}%` }}
+                      />
                     </div>
                   </li>
                 ))}
@@ -140,7 +173,7 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
             ) : (
               <ul aria-label="Upcoming deadlines" className="divide-y">
                 {metrics.upcomingDeadlines.map((item) => (
-                  <li key={item.id} className="py-3 first:pt-0 last:pb-0">
+                  <li key={item.id} className="py-3.5 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -150,7 +183,7 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
                           >
                             {item.title}
                           </Link>
-                          <span className="rounded border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                          <span className="rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                             {item.kind === "project" ? "Project" : "Task"}
                           </span>
                         </div>
@@ -161,8 +194,10 @@ export function DashboardOverview({ metrics }: { metrics: DashboardMetrics }) {
 
                       <span
                         className={cn(
-                          "text-xs font-medium tabular-nums",
-                          item.isOverdue ? "text-destructive" : "text-muted-foreground",
+                          "rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
+                          item.isOverdue
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-muted/60 text-muted-foreground",
                         )}
                       >
                         {item.isOverdue ? `Overdue · ${item.dueDate}` : `Due ${item.dueDate}`}
@@ -184,20 +219,32 @@ function KpiCard({
   value,
   hint,
   href,
+  icon: Icon,
+  iconTone,
 }: {
   label: string;
   value: string;
   hint: string;
   href: string;
+  icon: typeof DollarSign;
+  iconTone: string;
 }) {
   return (
-    <Card size="sm">
+    <Card size="sm" className="transition-shadow hover:shadow-sm">
       <CardHeader>
-        <CardDescription>
-          <Link href={href} className="underline-offset-4 hover:text-foreground hover:underline">
-            {label}
-          </Link>
-        </CardDescription>
+        <div className="flex items-center justify-between gap-2">
+          <CardDescription>
+            <Link href={href} className="underline-offset-4 hover:text-foreground hover:underline">
+              {label}
+            </Link>
+          </CardDescription>
+          <span
+            aria-hidden="true"
+            className={cn("inline-flex size-7 items-center justify-center rounded-md", iconTone)}
+          >
+            <Icon className="size-3.5" />
+          </span>
+        </div>
         <CardTitle className="text-2xl font-semibold tabular-nums">{value}</CardTitle>
       </CardHeader>
       <CardContent>
