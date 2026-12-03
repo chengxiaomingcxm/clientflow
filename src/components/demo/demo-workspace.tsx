@@ -748,6 +748,7 @@ export function DemoWorkspace() {
                         <li key={project.id} className="py-3 first:pt-0 last:pb-0">
                           <button
                             type="button"
+                            aria-label={project.name}
                             onClick={() => setSelectedProjectId(project.id)}
                             className="group -mx-1.5 w-full space-y-2 rounded-lg p-1.5 text-left transition-colors hover:bg-muted/50"
                           >
@@ -1017,6 +1018,7 @@ export function DemoWorkspace() {
                           <CardContent>
                             <button
                               type="button"
+                              aria-label={project.name}
                               onClick={() => setSelectedProjectId(project.id)}
                               className="group w-full space-y-2.5 text-left"
                             >
