@@ -16,6 +16,12 @@
   <img src="docs/screenshots/dashboard.png" alt="ClientFlow Dashboard showing 30-second guided tour, revenue and pipeline velocity chart, portfolio breakdown, live project progress bars, and upcoming deadlines" width="100%" />
 </p>
 
+## 🎬 60-Second Product Demo
+
+> Watch the full end-to-end flow: **Raw client brief → 4-stage AI extraction → Editable SOW & PDF proposal → Live project drawer & Kanban → 4-role RBAC enforcement → Stripe billing & Dark mode**.
+
+https://github.com/user-attachments/assets/8175cc0b-bc5e-41e1-b4cc-19f4939271ab
+
 ## What Problem Does ClientFlow Solve?
 
 Freelancers and boutique agencies waste hours copying client emails into spreadsheets, breaking
