@@ -47,6 +47,41 @@ describe("AI proposal export utilities", () => {
     expect(milestoneHeavy).toEqual({ kickoff: 3000, midpoint: 4000, launch: 3000 });
   });
 
+  it("preserves decimal payment splits (33.3 / 33.3 / 33.4) across validation, calculation, and Markdown export", () => {
+    const decimalSplit = { kickoffPct: 33.3, midpointPct: 33.3, launchPct: 33.4 };
+    expect(validatePaymentSplit(decimalSplit)).toEqual({ valid: true, total: 100 });
+
+    const milestones = computePaymentMilestones(12500, decimalSplit);
+    expect(milestones).toEqual({
+      kickoff: 4162.5,
+      midpoint: 4162.5,
+      launch: 4175,
+    });
+    expect(Number((milestones.kickoff + milestones.midpoint + milestones.launch).toFixed(2))).toBe(
+      12500,
+    );
+
+    const oddMilestones = computePaymentMilestones(999.99, decimalSplit);
+    expect(
+      Number((oddMilestones.kickoff + oddMilestones.midpoint + oddMilestones.launch).toFixed(2)),
+    ).toBe(999.99);
+
+    const baseInput = getSampleProposalInput("zh");
+    const zhMarkdown = buildProposalMarkdown({ ...baseInput, paymentSplit: decimalSplit }, "zh");
+    expect(zhMarkdown).toContain("启动款（33.3%）");
+    expect(zhMarkdown).toContain("中期验收款（33.3%）");
+    expect(zhMarkdown).toContain("尾款（33.4%）");
+    expect(zhMarkdown).not.toContain("启动款（40%）");
+
+    const enMarkdown = buildProposalMarkdown(
+      { ...getSampleProposalInput("en"), paymentSplit: decimalSplit },
+      "en",
+    );
+    expect(enMarkdown).toContain("Kickoff Deposit (33.3%)");
+    expect(enMarkdown).toContain("Midpoint Review (33.3%)");
+    expect(enMarkdown).toContain("Final Delivery (33.4%)");
+  });
+
   it("generates safe markdown filenames from project names", () => {
     expect(buildProposalFilename("Q1 Marketing Site & Pricing Redesign!")).toBe(
       "proposal-q1-marketing-site-pricing-redesign.md",

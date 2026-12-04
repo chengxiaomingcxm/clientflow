@@ -80,7 +80,7 @@
 
 - **数据库级多租户隔离**：`profiles`、`clients`、`projects`、`tasks` 四张核心表全部启用 PostgreSQL 行级安全策略（RLS）及复合租户外键约束；即便由 AI 工作流代用户写入数据，也严格受当前租户 Session 与数据库 RLS 双重约束。
 - **服务端优先的安全边界**：所有受保护页面和 AI Server Actions 均通过服务端 `getUser()` 校验会话，默认 fail-closed；内置防开放重定向、防账号枚举与环境变量防密钥泄露校验。
-- **全链路自动化测试与 CI**：包含 45 个单元测试与组件测试文件（336 个用例全绿，覆盖 CRM、鉴权、RBAC 权限、Stripe Webhook 验签/幂等/乱序重试、AI 原子立项事务与幂等重放、草稿待确认识别、可编辑报价单 SOW 导出、动态 6 个月营收聚合、AI Structured Output、BYOK/SSRF 防护、限流、暗黑主题与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
+- **全链路自动化测试与 CI**：包含 45 个单元测试与组件测试文件（338 个用例全绿，覆盖 CRM、鉴权、RBAC 权限、Stripe Webhook 验签/幂等/乱序重试、AI 原子立项事务与幂等重放、草稿待确认识别、可编辑报价单 SOW 导出、动态 6 个月营收聚合、AI Structured Output、BYOK/SSRF 防护、限流、暗黑主题与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
 
 ```mermaid
 flowchart LR
@@ -100,7 +100,7 @@ flowchart LR
 | AI 工程能力   | OpenAI 兼容 Structured Outputs（`json_schema` + `json_object` 自动回退）、BYOK + SSRF 防护、Zod 强校验、限流与沙盒降级 |
 | 样式与组件    | Tailwind CSS v4、shadcn/ui、Lucide Icons、深浅主题切换、`Cmd+K` 命令面板、EN/中文双语切换                              |
 | 数据库与鉴权  | PostgreSQL (Supabase)、`@supabase/ssr`、Row Level Security (RLS)                                                       |
-| 自动化测试    | Vitest（45 个测试套件 / 336 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                   |
+| 自动化测试    | Vitest（45 个测试套件 / 338 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                   |
 | 工程质量与 CI | ESLint (Flat Config)、Prettier、TypeScript 严格类型检查、GitHub Actions                                                |
 
 ## 项目目录结构
@@ -114,7 +114,7 @@ clientflow/
 │   └── types/                # 数据库与业务领域共享 TypeScript 类型
 ├── supabase/migrations/      # PostgreSQL 表结构、RLS 策略、AI 原子立项 RPC 与 Stripe 幂等账本
 ├── tests/
-│   ├── unit/                 # 45 个 Vitest 单元与组件测试套件（336 个通过用例）
+│   ├── unit/                 # 45 个 Vitest 单元与组件测试套件（338 个通过用例）
 │   ├── db/                   # 真实 PostgreSQL 17 RLS 与触发器集成测试
 │   └── e2e/                  # Playwright 端到端验收用例
 └── docs/                     # 架构与安全边界说明、界面演示截图

@@ -2,7 +2,6 @@
 
 import {
   AlertTriangle,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -16,11 +15,9 @@ import {
   Loader2,
   Lock,
   Plus,
-  Printer,
   ShieldCheck,
   Sparkles,
   Trash2,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
@@ -31,24 +28,29 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { analyzeDraftReview, type DraftFieldSource } from "@/lib/ai/draft-review";
+import {
+  analyzeDraftReview,
+  type ConfirmedFieldsMap,
+  type PendingConfirmationField,
+} from "@/lib/ai/draft-review";
 import {
   buildDefaultValidUntil,
   buildProposalFilename,
   buildProposalMarkdown,
-  computePaymentMilestones,
   DEFAULT_PAYMENT_SPLIT,
   getSampleProposalInput,
   normalizePaymentSplit,
-  PAYMENT_SPLIT_PRESETS,
   validatePaymentSplit,
   type PaymentSplit,
   type ProposalExportInput,
 } from "@/lib/ai/proposal-export";
 import { SAMPLE_BRIEFS } from "@/lib/ai/samples";
 import { PERSONAL_WEBSITE_URL, UPWORK_PROFILE_URL } from "@/lib/contact";
-import { formatProjectValue } from "@/lib/projects/form-state";
 import { cn } from "@/lib/utils";
+
+import { DraftSourceBadge } from "./draft-source-badge";
+import { ProposalPreviewModal } from "./proposal-preview-modal";
+import { ProposalTermsCard } from "./proposal-terms-card";
 import {
   AI_BRIEF_MAX_LENGTH,
   AI_BYOK_PRESETS,
@@ -130,6 +132,7 @@ type EditableDraft = {
   paymentSplit: PaymentSplit;
   validUntil: string;
   scopeNotes: string;
+  confirmedFields: ConfirmedFieldsMap;
 };
 
 function generateDraftIdempotencyKey(): string {
@@ -171,6 +174,7 @@ function createDraftFromProposal(proposal: AiIntakeProposal): EditableDraft {
     paymentSplit: { ...DEFAULT_PAYMENT_SPLIT },
     validUntil: buildDefaultValidUntil(),
     scopeNotes: proposal.project.description ?? "",
+    confirmedFields: {},
   };
 }
 
@@ -400,6 +404,7 @@ export function AiIntakeWorkbench({
       project: draft.project,
       scopeNotes: draft.scopeNotes,
       tasksCount: draft.tasks.length,
+      confirmedFields: draft.confirmedFields,
     });
   }, [analyzedBrief, draft]);
 
@@ -407,6 +412,34 @@ export function AiIntakeWorkbench({
     if (!draft) return { valid: true, total: 100 };
     return validatePaymentSplit(draft.paymentSplit);
   }, [draft]);
+
+  function handleConfirmField(field: PendingConfirmationField) {
+    setDraft((current) =>
+      current
+        ? {
+            ...current,
+            confirmedFields: {
+              ...current.confirmedFields,
+              [field]: true,
+            },
+          }
+        : current,
+    );
+  }
+
+  function ensureValidPaymentSplitForExport(overrideInput?: ProposalExportInput): boolean {
+    if (overrideInput) return true;
+    if (!paymentSplitCheck.valid) {
+      setErrorMessage(
+        isZh
+          ? `付款比例合计当前为 ${paymentSplitCheck.total}%，请先调整为 100% 再预览或导出报价单。`
+          : `Payment split currently totals ${paymentSplitCheck.total}%. Adjust it to 100% before previewing or exporting.`,
+      );
+      return false;
+    }
+    setErrorMessage(null);
+    return true;
+  }
 
   function buildExportPayloadFromDraft(currentDraft: EditableDraft): ProposalExportInput {
     const pendingLabels =
@@ -433,6 +466,7 @@ export function AiIntakeWorkbench({
         : null;
 
   async function handleCopyProposalMarkdown(overrideInput?: ProposalExportInput) {
+    if (!ensureValidPaymentSplitForExport(overrideInput)) return;
     const targetInput = overrideInput ?? (draft ? buildExportPayloadFromDraft(draft) : null);
     if (!targetInput) return;
     const markdown = buildProposalMarkdown(targetInput, locale);
@@ -451,6 +485,7 @@ export function AiIntakeWorkbench({
   }
 
   function handleDownloadProposalMarkdown(overrideInput?: ProposalExportInput) {
+    if (!ensureValidPaymentSplitForExport(overrideInput)) return;
     const targetInput = overrideInput ?? (draft ? buildExportPayloadFromDraft(draft) : null);
     if (!targetInput) return;
     const markdown = buildProposalMarkdown(targetInput, locale);
@@ -868,14 +903,28 @@ export function AiIntakeWorkbench({
                       {draftReview.pendingItems.map((item) => (
                         <li
                           key={item.id}
-                          className="rounded-md border border-amber-500/20 bg-background/80 px-2.5 py-2"
+                          className="flex items-start justify-between gap-2 rounded-md border border-amber-500/20 bg-background/80 px-2.5 py-2"
                         >
-                          <p className="font-medium text-foreground">
-                            {isZh ? item.labelZh : item.labelEn}
-                          </p>
-                          <p className="mt-0.5 text-muted-foreground">
-                            {isZh ? item.detailZh : item.detailEn}
-                          </p>
+                          <div className="min-w-0">
+                            <p className="font-medium text-foreground">
+                              {isZh ? item.labelZh : item.labelEn}
+                            </p>
+                            <p className="mt-0.5 text-muted-foreground">
+                              {isZh ? item.detailZh : item.detailEn}
+                            </p>
+                          </div>
+                          {item.canConfirm ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 shrink-0 px-2 text-[11px]"
+                              onClick={() => handleConfirmField(item.field)}
+                            >
+                              <Check className="size-3" aria-hidden="true" />
+                              {isZh ? "标记已确认" : "Confirm"}
+                            </Button>
+                          ) : null}
                         </li>
                       ))}
                     </ul>
@@ -1286,179 +1335,23 @@ export function AiIntakeWorkbench({
           </Card>
 
           {/* 可编辑报价单商业条款：付款比例、报价有效期与交付范围边界 */}
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <CardTitle>
-                    <h3>{isZh ? "报价单条款与付款节点" : "Commercial Proposal Terms"}</h3>
-                  </CardTitle>
-                  <CardDescription>
-                    {isZh
-                      ? "调整付款比例、报价有效期与交付范围，导出 Markdown 或打印 PDF 时会实时同步。"
-                      : "Customize payment split, quote validity, and delivery boundaries before exporting or printing."}
-                  </CardDescription>
-                </div>
-                {draftReview ? (
-                  <DraftSourceBadge source={draftReview.sources.scope} isZh={isZh} />
-                ) : null}
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label>{isZh ? "付款比例预设" : "Payment split presets"}</Label>
-                  <span
-                    className={cn(
-                      "text-xs font-medium tabular-nums",
-                      paymentSplitCheck.valid
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-destructive",
-                    )}
-                  >
-                    {isZh
-                      ? `当前合计：${paymentSplitCheck.total}%${paymentSplitCheck.valid ? "" : "（需等于 100%）"}`
-                      : `Total: ${paymentSplitCheck.total}%${paymentSplitCheck.valid ? "" : " (must equal 100%)"}`}
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {PAYMENT_SPLIT_PRESETS.map((preset) => {
-                    const isActive =
-                      draft.paymentSplit.kickoffPct === preset.split.kickoffPct &&
-                      draft.paymentSplit.midpointPct === preset.split.midpointPct &&
-                      draft.paymentSplit.launchPct === preset.split.launchPct;
-                    return (
-                      <Button
-                        key={preset.id}
-                        type="button"
-                        size="sm"
-                        variant={isActive ? "default" : "outline"}
-                        onClick={() =>
-                          setDraft((current) =>
-                            current ? { ...current, paymentSplit: { ...preset.split } } : current,
-                          )
-                        }
-                      >
-                        {isZh ? preset.labelZh : preset.labelEn}
-                      </Button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="ai-split-kickoff">{isZh ? "启动款 (%)" : "Kickoff (%)"}</Label>
-                  <Input
-                    id="ai-split-kickoff"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={draft.paymentSplit.kickoffPct}
-                    onChange={(event) =>
-                      setDraft((current) =>
-                        current
-                          ? {
-                              ...current,
-                              paymentSplit: {
-                                ...current.paymentSplit,
-                                kickoffPct: Number(event.target.value) || 0,
-                              },
-                            }
-                          : current,
-                      )
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ai-split-midpoint">
-                    {isZh ? "中期验收款 (%)" : "Midpoint (%)"}
-                  </Label>
-                  <Input
-                    id="ai-split-midpoint"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={draft.paymentSplit.midpointPct}
-                    onChange={(event) =>
-                      setDraft((current) =>
-                        current
-                          ? {
-                              ...current,
-                              paymentSplit: {
-                                ...current.paymentSplit,
-                                midpointPct: Number(event.target.value) || 0,
-                              },
-                            }
-                          : current,
-                      )
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ai-split-launch">{isZh ? "交付尾款 (%)" : "Launch (%)"}</Label>
-                  <Input
-                    id="ai-split-launch"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={draft.paymentSplit.launchPct}
-                    onChange={(event) =>
-                      setDraft((current) =>
-                        current
-                          ? {
-                              ...current,
-                              paymentSplit: {
-                                ...current.paymentSplit,
-                                launchPct: Number(event.target.value) || 0,
-                              },
-                            }
-                          : current,
-                      )
-                    }
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ai-quote-valid-until">
-                    {isZh ? "报价有效期至" : "Quote Valid Until"}
-                  </Label>
-                  <Input
-                    id="ai-quote-valid-until"
-                    type="date"
-                    value={draft.validUntil}
-                    onChange={(event) =>
-                      setDraft((current) =>
-                        current ? { ...current, validUntil: event.target.value } : current,
-                      )
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="ai-scope-notes">
-                  {isZh
-                    ? "交付范围与边界说明（将写入报价单）"
-                    : "Delivery Scope & Boundaries (included in proposal)"}
-                </Label>
-                <Textarea
-                  id="ai-scope-notes"
-                  rows={3}
-                  value={draft.scopeNotes}
-                  onChange={(event) =>
-                    setDraft((current) =>
-                      current ? { ...current, scopeNotes: event.target.value } : current,
-                    )
-                  }
-                  placeholder={
-                    isZh
-                      ? "明确本次包含的模块、修改轮次以及不包含的第三方费用或额外需求..."
-                      : "Clarify what is included, revision rounds, and any explicit exclusions..."
-                  }
-                />
-              </div>
-            </CardContent>
-          </Card>
+          <ProposalTermsCard
+            isZh={isZh}
+            paymentSplit={draft.paymentSplit}
+            paymentSplitCheck={paymentSplitCheck}
+            validUntil={draft.validUntil}
+            scopeNotes={draft.scopeNotes}
+            scopeSource={draftReview?.sources.scope}
+            onChangePaymentSplit={(nextSplit) =>
+              setDraft((current) => (current ? { ...current, paymentSplit: nextSplit } : current))
+            }
+            onChangeValidUntil={(nextDate) =>
+              setDraft((current) => (current ? { ...current, validUntil: nextDate } : current))
+            }
+            onChangeScopeNotes={(nextNotes) =>
+              setDraft((current) => (current ? { ...current, scopeNotes: nextNotes } : current))
+            }
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/25 p-4">
             {/* 商业闭环：一键生成/导出客户报价提案（SOW / Proposal） */}
@@ -1468,6 +1361,7 @@ export function AiIntakeWorkbench({
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  if (!ensureValidPaymentSplitForExport()) return;
                   setProposalPreviewMode("draft");
                   onProposalExported?.();
                 }}
@@ -1580,355 +1474,6 @@ export function AiIntakeWorkbench({
           onClose={() => setProposalPreviewMode(null)}
         />
       ) : null}
-    </div>
-  );
-}
-
-function DraftSourceBadge({ source, isZh }: { source: DraftFieldSource; isZh: boolean }) {
-  if (source === "client_brief") {
-    return (
-      <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
-        {isZh ? "来自客户需求" : "From Brief"}
-      </span>
-    );
-  }
-  if (source === "ai_suggested") {
-    return (
-      <span className="inline-flex items-center rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:text-indigo-300">
-        {isZh ? "AI 建议" : "AI Suggested"}
-      </span>
-    );
-  }
-  return (
-    <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:text-amber-300">
-      {isZh ? "待确认" : "To Confirm"}
-    </span>
-  );
-}
-
-function ProposalPreviewModal({
-  proposal,
-  isSample,
-  showCustomizeCta,
-  isZh,
-  copied,
-  onCopy,
-  onDownload,
-  onClose,
-}: {
-  proposal: ProposalExportInput;
-  isSample: boolean;
-  showCustomizeCta: boolean;
-  isZh: boolean;
-  copied: boolean;
-  onCopy: () => void;
-  onDownload: () => void;
-  onClose: () => void;
-}) {
-  const budget =
-    typeof proposal.project.value === "number"
-      ? proposal.project.value
-      : Number(String(proposal.project.value).replaceAll(",", "").trim()) || 0;
-  const split = normalizePaymentSplit(proposal.paymentSplit);
-  const milestones = computePaymentMilestones(budget, split);
-  const splitLabel =
-    split.midpointPct > 0
-      ? `${split.kickoffPct}% / ${split.midpointPct}% / ${split.launchPct}%`
-      : `${split.kickoffPct}% / ${split.launchPct}%`;
-
-  const paymentItems = [
-    ...(split.kickoffPct > 0
-      ? [
-          {
-            id: "kickoff",
-            label: isZh
-              ? `启动款 (${split.kickoffPct}%)`
-              : `Kickoff Deposit (${split.kickoffPct}%)`,
-            amount: milestones.kickoff,
-          },
-        ]
-      : []),
-    ...(split.midpointPct > 0
-      ? [
-          {
-            id: "midpoint",
-            label: isZh
-              ? `中期验收款 (${split.midpointPct}%)`
-              : `Midpoint Review (${split.midpointPct}%)`,
-            amount: milestones.midpoint,
-          },
-        ]
-      : []),
-    ...(split.launchPct > 0
-      ? [
-          {
-            id: "launch",
-            label: isZh
-              ? `上线交付尾款 (${split.launchPct}%)`
-              : `Final Launch (${split.launchPct}%)`,
-            amount: milestones.launch,
-          },
-        ]
-      : []),
-  ];
-
-  const pendingConfirmations = (proposal.pendingConfirmations ?? []).filter(
-    (item) => item.trim().length > 0,
-  );
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={isZh ? "客户商业报价单预览" : "Client Commercial Proposal Preview"}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border bg-card shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-5 py-3.5 print:hidden">
-          <div className="flex items-center gap-2">
-            <FileText className="size-4 text-primary" aria-hidden="true" />
-            <span className="text-sm font-semibold">
-              {isSample
-                ? isZh
-                  ? "可发送报价单样例预览（SOW）"
-                  : "Sample Client Proposal Preview (SOW)"
-                : isZh
-                  ? "商业报价提案预览（SOW）"
-                  : "Client Proposal & SOW Preview"}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={onCopy}>
-              {copied ? (
-                <Check className="size-3.5 text-emerald-600" />
-              ) : (
-                <Copy className="size-3.5" />
-              )}
-              {copied ? (isZh ? "已复制" : "Copied") : isZh ? "复制 MD" : "Copy MD"}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={onDownload}>
-              <Download className="size-3.5" />
-              .md
-            </Button>
-            <Button type="button" size="sm" onClick={() => window.print()}>
-              <Printer className="size-3.5" />
-              {isZh ? "打印 / 另存为 PDF" : "Print / Save PDF"}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={onClose}
-              aria-label={isZh ? "关闭报价单预览" : "Close proposal preview"}
-            >
-              <X className="size-4" />
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-6 overflow-y-auto p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold tracking-wider text-primary uppercase">
-                {isZh ? "项目方案与商业报价单" : "Statement of Work & Commercial Proposal"}
-              </p>
-              <h3 className="text-2xl font-bold tracking-tight">
-                {proposal.project.name || (isZh ? "未命名项目" : "Untitled Engagement")}
-              </h3>
-              <p className="text-sm text-muted-foreground">{proposal.summary}</p>
-            </div>
-            <div className="rounded-xl border bg-primary/[0.06] px-4 py-3 text-right">
-              <p className="text-[11px] font-medium text-muted-foreground">
-                {isZh ? "预计总报价" : "Estimated Investment"}
-              </p>
-              <p className="text-2xl font-bold text-primary tabular-nums">
-                {formatProjectValue(budget)}
-              </p>
-              {proposal.validUntil ? (
-                <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
-                  <CalendarClock className="size-3" aria-hidden="true" />
-                  {isZh
-                    ? `报价有效期至 ${proposal.validUntil}`
-                    : `Valid until ${proposal.validUntil}`}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="grid gap-4 text-sm sm:grid-cols-2">
-            <div className="rounded-lg border p-3.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                {isZh ? "客户方信息" : "Prepared For"}
-              </p>
-              <p className="mt-1 font-semibold">
-                {proposal.client.name || "—"}
-                {proposal.client.company ? ` · ${proposal.client.company}` : ""}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {[proposal.client.email, proposal.client.phone].filter(Boolean).join(" · ") || "—"}
-              </p>
-            </div>
-            <div className="rounded-lg border p-3.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                {isZh ? "预计交付周期" : "Target Delivery Window"}
-              </p>
-              <p className="mt-1 font-semibold tabular-nums">
-                {proposal.project.startDate || "TBD"} &rarr; {proposal.project.dueDate || "TBD"}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {isZh
-                  ? `共 ${proposal.tasks.length} 项核心交付任务`
-                  : `${proposal.tasks.length} scoped deliverable milestones`}
-              </p>
-            </div>
-          </div>
-
-          {proposal.scopeNotes?.trim() ? (
-            <div className="space-y-1.5 rounded-lg border bg-muted/20 p-4">
-              <h4 className="text-sm font-semibold">
-                {isZh ? "交付范围与边界说明" : "Delivery Scope & Boundaries"}
-              </h4>
-              <p className="text-xs leading-6 whitespace-pre-wrap text-muted-foreground">
-                {proposal.scopeNotes.trim()}
-              </p>
-            </div>
-          ) : null}
-
-          <div className="space-y-2.5">
-            <h4 className="text-sm font-semibold">
-              {isZh ? "交付清单与排期" : "Scoped Deliverables & Timeline"}
-            </h4>
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b bg-muted/40 text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">#</th>
-                    <th className="px-3 py-2 font-medium">{isZh ? "交付内容" : "Deliverable"}</th>
-                    <th className="px-3 py-2 font-medium">{isZh ? "优先级" : "Priority"}</th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      {isZh ? "预计完成" : "Target Date"}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {proposal.tasks.map((task, idx) => (
-                    <tr key={`${task.title}-${idx}`}>
-                      <td className="px-3 py-2 text-muted-foreground tabular-nums">{idx + 1}</td>
-                      <td className="px-3 py-2 font-medium">{task.title}</td>
-                      <td className="px-3 py-2 capitalize">{task.priority}</td>
-                      <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">
-                        {task.dueDate || "TBD"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <h4 className="text-sm font-semibold">
-              {isZh
-                ? `建议付款里程碑（${splitLabel}）`
-                : `Suggested Payment Schedule (${splitLabel})`}
-            </h4>
-            <div
-              className={cn(
-                "grid gap-3",
-                paymentItems.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-3",
-              )}
-            >
-              {paymentItems.map((item, idx) => (
-                <div key={item.id} className="rounded-lg border p-3">
-                  <p className="text-[11px] text-muted-foreground">
-                    {idx + 1}. {item.label}
-                  </p>
-                  <p className="mt-1 text-base font-semibold tabular-nums">
-                    {formatProjectValue(item.amount)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {pendingConfirmations.length > 0 ? (
-            <div className="rounded-lg border border-amber-500/35 bg-amber-500/[0.06] p-3.5 text-xs">
-              <p className="font-semibold text-amber-800 dark:text-amber-300">
-                {isZh ? "签约前待确认项" : "Open Items to Confirm Before Sign-Off"}
-              </p>
-              <ul className="mt-1.5 space-y-1 text-muted-foreground">
-                {pendingConfirmations.map((item, i) => (
-                  <li key={i}>&#9744; {item}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          <div className="grid gap-4 text-xs sm:grid-cols-2">
-            <div className="rounded-lg border p-3.5">
-              <p className="font-semibold text-emerald-700 dark:text-emerald-300">
-                {isZh ? "范围假设" : "Scope Assumptions"}
-              </p>
-              <ul className="mt-2 space-y-1 text-muted-foreground">
-                {proposal.assumptions.length > 0 ? (
-                  proposal.assumptions.map((item, i) => <li key={i}>&bull; {item}</li>)
-                ) : (
-                  <li>
-                    &bull;{" "}
-                    {isZh ? "按以上交付清单范围执行。" : "Scoped strictly to deliverables above."}
-                  </li>
-                )}
-              </ul>
-            </div>
-            <div className="rounded-lg border p-3.5">
-              <p className="font-semibold text-amber-700 dark:text-amber-300">
-                {isZh ? "商业与交付风险提示" : "Commercial & Delivery Risks"}
-              </p>
-              <ul className="mt-2 space-y-1 text-muted-foreground">
-                {proposal.risks.length > 0 ? (
-                  proposal.risks.map((item, i) => <li key={i}>&bull; {item}</li>)
-                ) : (
-                  <li>
-                    &bull; {isZh ? "暂未发现重大商业风险。" : "No major commercial risks detected."}
-                  </li>
-                )}
-              </ul>
-            </div>
-          </div>
-
-          {showCustomizeCta ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.05] p-4 print:hidden">
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold">
-                  {isZh
-                    ? "想要按你的报价格式与内部流程定制？"
-                    : "Need this proposal workflow tailored to your team?"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {isZh
-                    ? "支持定制报价模板、AI 需求拆解与自动建项，直接联系沟通需求。"
-                    : "Custom AI intake, proposal templates, and CRM automation built to your specs."}
-                </p>
-              </div>
-              <a
-                href={PERSONAL_WEBSITE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({ size: "sm" })}
-              >
-                {isZh ? "用我的流程定制" : "Customize for My Workflow"}
-                <ExternalLink className="size-3.5" aria-hidden="true" />
-              </a>
-            </div>
-          ) : null}
-        </div>
-      </div>
     </div>
   );
 }

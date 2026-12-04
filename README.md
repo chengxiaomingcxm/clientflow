@@ -123,7 +123,7 @@ Production-ready monetization and team access control out of the box:
 - **Server-First Security Boundary** — Protected routes and AI Server Actions verify sessions
   server-side via `getUser()` with fail-closed redirects, shared Zod input validation,
   open-redirect protection, no account enumeration, and secret-key leak prevention.
-- **Full-Stack Automated Verification** — Backed by 45 Vitest unit/component test suites (336
+- **Full-Stack Automated Verification** — Backed by 45 Vitest unit/component test suites (338
   passing tests covering CRM, auth, RBAC, Stripe webhook verification, idempotency & out-of-order
   retries, atomic AI intake commit & replay safety, draft review source detection, editable SOW
   proposal export, rolling 6-month revenue analytics, AI structured outputs, BYOK/SSRF guardrails,
@@ -149,7 +149,7 @@ For full database schema, AI security guardrails, route maps, and test architect
 | AI Engineering  | OpenAI-compatible Structured Outputs (`json_schema` + `json_object` fallback), BYOK + SSRF guardrails, Zod validation, rate limiting, sandbox fallback |
 | Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons, Light/Dark Theme, `Cmd+K` Palette, Bilingual EN/ZH UI                                                        |
 | Database & Auth | PostgreSQL (Supabase), `@supabase/ssr`, Row Level Security                                                                                             |
-| Testing         | Vitest (336 unit tests across 45 suites), PostgreSQL 17 RLS suite, Playwright E2E                                                                      |
+| Testing         | Vitest (338 unit tests across 45 suites), PostgreSQL 17 RLS suite, Playwright E2E                                                                      |
 | Quality & CI    | ESLint (flat config), Prettier, TypeScript strict check, GitHub Actions                                                                                |
 
 ## Project Structure
@@ -163,7 +163,7 @@ clientflow/
 │   └── types/                # Shared database & domain TypeScript definitions
 ├── supabase/migrations/      # PostgreSQL tables, RLS policies, atomic AI commit RPC & Stripe idempotency ledger
 ├── tests/
-│   ├── unit/                 # 45 Vitest unit & component suites (336 passing tests)
+│   ├── unit/                 # 45 Vitest unit & component suites (338 passing tests)
 │   ├── db/                   # Real PostgreSQL 17 RLS & trigger integration suites
 │   └── e2e/                  # Playwright end-to-end verification specs
 └── docs/                     # Architecture, security boundaries & demo screenshots

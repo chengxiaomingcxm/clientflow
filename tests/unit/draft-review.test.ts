@@ -78,6 +78,52 @@ Key deliverables:
     expect(review.pendingItems.map((i) => i.id)).toEqual([
       "budget-suggested",
       "timeline-suggested",
+      "scope-suggested",
     ]);
+  });
+
+  it("never marks '预算未定，排期未定，需要一个管理看板' as client-stated even when draft has default estimates", () => {
+    const review = analyzeDraftReview("预算未定，排期未定，需要一个管理看板", {
+      existingClientId: "",
+      client: { name: "王先生", email: "", phone: "" },
+      project: {
+        value: "5000",
+        startDate: "2026-12-05",
+        dueDate: "2027-01-05",
+        description: "管理看板基础功能模块开发与部署。",
+      },
+      scopeNotes: "管理看板基础功能模块开发与部署。",
+      tasksCount: 3,
+    });
+
+    expect(review.sources.budget).toBe("ai_suggested");
+    expect(review.sources.timeline).toBe("ai_suggested");
+    expect(review.sources.scope).toBe("ai_suggested");
+    expect(review.sources.contact).toBe("pending_confirmation");
+    expect(review.pendingItems.map((i) => i.field)).toEqual([
+      "budget",
+      "timeline",
+      "scope",
+      "contact",
+    ]);
+
+    // Explicitly confirming AI-suggested budget & timeline clears only those items
+    const afterConfirm = analyzeDraftReview("预算未定，排期未定，需要一个管理看板", {
+      existingClientId: "",
+      client: { name: "王先生", email: "wang@example.com", phone: "" },
+      project: {
+        value: "5000",
+        startDate: "2026-12-05",
+        dueDate: "2027-01-05",
+        description: "管理看板基础功能模块开发与部署。",
+      },
+      scopeNotes: "管理看板基础功能模块开发与部署。",
+      tasksCount: 3,
+      confirmedFields: { budget: true, timeline: true, scope: true },
+    });
+
+    expect(afterConfirm.sources.budget).toBe("client_brief");
+    expect(afterConfirm.sources.timeline).toBe("client_brief");
+    expect(afterConfirm.pendingItems).toHaveLength(0);
   });
 });

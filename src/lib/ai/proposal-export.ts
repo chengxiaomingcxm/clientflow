@@ -90,30 +90,49 @@ function parseBudget(raw: string | number): number {
   return Number.isFinite(num) && num >= 0 ? num : 0;
 }
 
-/** 校验三期付款比例是否均为 0-100 的数字且合计为 100%。 */
+function toBasisPoints(pct: number): number {
+  return Number.isFinite(pct) ? Math.round(pct * 100) : NaN;
+}
+
+/** 将付款比例格式化为最多两位小数的干净数字字符串（如 40 -> "40"，33.3 -> "33.3"）。 */
+export function formatSplitPct(pct: number): string {
+  const rounded = Math.round(pct * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
+}
+
+/** 校验三期付款比例是否均为 0-100（支持最多两位小数）且精确合计为 100%。 */
 export function validatePaymentSplit(split: PaymentSplit): {
   valid: boolean;
   total: number;
 } {
-  const kickoff = Number.isFinite(split.kickoffPct) ? split.kickoffPct : 0;
-  const midpoint = Number.isFinite(split.midpointPct) ? split.midpointPct : 0;
-  const launch = Number.isFinite(split.launchPct) ? split.launchPct : 0;
-  const total = Math.round((kickoff + midpoint + launch) * 100) / 100;
+  const kickoffBps = toBasisPoints(split.kickoffPct);
+  const midpointBps = toBasisPoints(split.midpointPct);
+  const launchBps = toBasisPoints(split.launchPct);
+
+  if (
+    !Number.isFinite(kickoffBps) ||
+    !Number.isFinite(midpointBps) ||
+    !Number.isFinite(launchBps)
+  ) {
+    return { valid: false, total: 0 };
+  }
+
+  const totalBps = kickoffBps + midpointBps + launchBps;
   const inRange =
-    kickoff >= 0 &&
-    kickoff <= 100 &&
-    midpoint >= 0 &&
-    midpoint <= 100 &&
-    launch >= 0 &&
-    launch <= 100;
+    kickoffBps >= 0 &&
+    kickoffBps <= 10000 &&
+    midpointBps >= 0 &&
+    midpointBps <= 10000 &&
+    launchBps >= 0 &&
+    launchBps <= 10000;
 
   return {
-    valid: inRange && total === 100,
-    total,
+    valid: inRange && totalBps === 10000,
+    total: totalBps / 100,
   };
 }
 
-/** 规范化付款比例；若不合法则安全回退到默认 40 / 30 / 30。 */
+/** 规范化付款比例（保留最多两位小数，与校验精度完全一致）；不合法时回退到默认 40 / 30 / 30。 */
 export function normalizePaymentSplit(split?: PaymentSplit): PaymentSplit {
   if (!split) {
     return DEFAULT_PAYMENT_SPLIT;
@@ -123,9 +142,9 @@ export function normalizePaymentSplit(split?: PaymentSplit): PaymentSplit {
     return DEFAULT_PAYMENT_SPLIT;
   }
   return {
-    kickoffPct: Math.round(split.kickoffPct),
-    midpointPct: Math.round(split.midpointPct),
-    launchPct: Math.round(split.launchPct),
+    kickoffPct: Math.round(split.kickoffPct * 100) / 100,
+    midpointPct: Math.round(split.midpointPct * 100) / 100,
+    launchPct: Math.round(split.launchPct * 100) / 100,
   };
 }
 
@@ -136,7 +155,7 @@ export function buildDefaultValidUntil(referenceDate = new Date()): string {
   return copy.toISOString().slice(0, 10);
 }
 
-/** 计算建议付款里程碑（默认 40% / 30% / 30%，支持自定义比例且无分位误差）。 */
+/** 计算建议付款里程碑（支持整数或最多两位小数比例，按基点精确拆分且各期金额之和严格等于总额）。 */
 export function computePaymentMilestones(
   totalAmount: number,
   split: PaymentSplit = DEFAULT_PAYMENT_SPLIT,
@@ -147,26 +166,29 @@ export function computePaymentMilestones(
 } {
   const safeSplit = normalizePaymentSplit(split);
   const totalCents = Math.round(Math.max(0, totalAmount) * 100);
+  const kickoffBps = Math.round(safeSplit.kickoffPct * 100);
+  const midpointBps = Math.round(safeSplit.midpointPct * 100);
+  const launchBps = Math.round(safeSplit.launchPct * 100);
 
-  const kickoffCents = Math.round((totalCents * safeSplit.kickoffPct) / 100);
-  const midpointCents =
-    safeSplit.midpointPct === 0 ? 0 : Math.round((totalCents * safeSplit.midpointPct) / 100);
-  const launchCents = safeSplit.launchPct === 0 ? 0 : totalCents - kickoffCents - midpointCents;
+  let kickoffCents = kickoffBps === 0 ? 0 : Math.round((totalCents * kickoffBps) / 10000);
+  let midpointCents = midpointBps === 0 ? 0 : Math.round((totalCents * midpointBps) / 10000);
+  let launchCents = launchBps === 0 ? 0 : totalCents - kickoffCents - midpointCents;
 
-  // 若尾款比例为 0（如 50/50 放在前两期或 100/0/0），将四舍五入余数归入最后一个非零期次
-  let adjustedKickoff = kickoffCents;
-  let adjustedMidpoint = midpointCents;
-  if (safeSplit.launchPct === 0) {
-    if (safeSplit.midpointPct > 0) {
-      adjustedMidpoint = totalCents - kickoffCents;
+  // 将四舍五入余数归入最后一个非零期次，确保 kickoff + midpoint + launch === totalAmount
+  if (launchBps === 0) {
+    if (midpointBps > 0) {
+      midpointCents = totalCents - kickoffCents;
     } else {
-      adjustedKickoff = totalCents;
+      kickoffCents = totalCents;
     }
+  } else if (launchCents < 0) {
+    launchCents = 0;
+    midpointCents = Math.max(0, totalCents - kickoffCents);
   }
 
   return {
-    kickoff: adjustedKickoff / 100,
-    midpoint: adjustedMidpoint / 100,
+    kickoff: kickoffCents / 100,
+    midpoint: midpointCents / 100,
     launch: launchCents / 100,
   };
 }
