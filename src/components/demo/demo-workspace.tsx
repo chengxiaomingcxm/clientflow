@@ -7,6 +7,8 @@ import {
   Columns3,
   CreditCard,
   DollarSign,
+  ExternalLink,
+  Eye,
   FolderKanban,
   LayoutDashboard,
   List,
@@ -36,6 +38,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SAMPLE_BRIEFS } from "@/lib/ai/samples";
 import { TEAM_ROLES, TEAM_ROLE_LABELS, hasPermission } from "@/lib/auth/permissions";
 import {
   SUBSCRIPTION_PLANS,
@@ -43,6 +46,7 @@ import {
   formatCents,
   getPlanDefinition,
 } from "@/lib/billing/plans";
+import { PERSONAL_WEBSITE_URL, UPWORK_PROFILE_URL } from "@/lib/contact";
 import { computeDashboardMetrics } from "@/lib/dashboard/metrics";
 import {
   DEMO_CLIENTS,
@@ -129,6 +133,10 @@ export function DemoWorkspace() {
   const [taskViewMode, setTaskViewMode] = useState<"list" | "kanban">("list");
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [selectedSampleBrief, setSelectedSampleBrief] = useState<string>(SAMPLE_BRIEFS[0].content);
+  const [autoAnalyzeNonce, setAutoAnalyzeNonce] = useState(0);
+  const [openSamplePreviewNonce, setOpenSamplePreviewNonce] = useState(0);
+  const [hasSeenIntakeResult, setHasSeenIntakeResult] = useState(false);
   const [tourProgress, setTourProgress] = useState<GuidedTourProgress>({
     triedAiIntake: false,
     triedRbacGuard: false,
@@ -425,6 +433,7 @@ export function DemoWorkspace() {
     setClients((current) => [newClient, ...current]);
     setProjects((current) => [newProject, ...current]);
     setTasks((current) => [...newTasks, ...current]);
+    setHasSeenIntakeResult(true);
     setTourProgress((prev) => ({ ...prev, triedAiIntake: true }));
     setIntakeSuccessNotice(
       locale === "zh"
@@ -434,6 +443,17 @@ export function DemoWorkspace() {
     setActiveTab("dashboard");
 
     return { ok: true };
+  }
+
+  function handleLaunchSampleIntake(sampleContent: string) {
+    setSelectedSampleBrief(sampleContent);
+    setAutoAnalyzeNonce((prev) => prev + 1);
+    setActiveTab("ai-intake");
+  }
+
+  function handleLaunchSampleProposalPreview() {
+    setOpenSamplePreviewNonce((prev) => prev + 1);
+    setActiveTab("ai-intake");
   }
 
   return (
@@ -583,6 +603,15 @@ export function DemoWorkspace() {
               <RoleBadge role={demoRole} />
               <span className="font-medium text-muted-foreground">{planDef.name}</span>
             </div>
+            <a
+              href={PERSONAL_WEBSITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "w-full")}
+            >
+              {isZh ? "用我的流程定制" : "Customize for My Workflow"}
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+            </a>
             <Link
               href="/login"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full")}
@@ -667,9 +696,114 @@ export function DemoWorkspace() {
               {intakeSuccessNotice ? (
                 <Alert role="status">
                   <AlertTitle>{messages.demo.intakeAddedTitle}</AlertTitle>
-                  <AlertDescription>{intakeSuccessNotice}</AlertDescription>
+                  <AlertDescription className="space-y-3">
+                    <p>{intakeSuccessNotice}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={PERSONAL_WEBSITE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({ size: "sm" })}
+                      >
+                        {isZh ? "用我的流程定制" : "Customize for My Workflow"}
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </a>
+                      <a
+                        href={UPWORK_PROFILE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        {isZh ? "在 Upwork 咨询" : "Inquire on Upwork"}
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  </AlertDescription>
                 </Alert>
               ) : null}
+
+              {/* 首屏核心体验主路径：选样例 → 复核待确认项 → 导出报价单 */}
+              <section
+                aria-label={isZh ? "核心流程快速体验" : "Primary brief-to-proposal workflow"}
+                className="rounded-xl border border-primary/25 bg-gradient-to-br from-primary/[0.07] via-card to-card p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-primary">
+                      <Sparkles className="size-3.5" aria-hidden="true" />
+                      <span>
+                        {isZh
+                          ? "核心主路径：选样例 → AI 复核待确认项 → 导出可发送报价单"
+                          : "Primary Flow: Pick a Sample → Review Open Items → Export Client Proposal"}
+                      </span>
+                    </div>
+                    <h2 className="text-lg font-semibold tracking-tight">
+                      {isZh
+                        ? "把凌乱的客户需求，30 秒变成可发送报价单与交付任务"
+                        : "Turn a raw client brief into a client-ready proposal & task plan in 30 seconds"}
+                    </h2>
+                    <p className="max-w-2xl text-xs leading-5 text-muted-foreground">
+                      {isZh
+                        ? "任选下方一份真实场景样例，自动提取客户信息、预算、排期与待确认项，并支持自定义付款比例与有效期后直接导出。"
+                        : "Choose a realistic brief below to extract client details, budget, schedule, and open items—then customize payment terms and export."}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleLaunchSampleProposalPreview}
+                  >
+                    <Eye className="size-4" aria-hidden="true" />
+                    {isZh ? "直接看报价单样例" : "Preview Sample Proposal"}
+                  </Button>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {SAMPLE_BRIEFS.map((sample, index) => (
+                    <Button
+                      key={sample.id}
+                      type="button"
+                      size="sm"
+                      variant={index === 0 ? "default" : "outline"}
+                      onClick={() => handleLaunchSampleIntake(sample.content)}
+                    >
+                      <span>{sample.label}</span>
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Button>
+                  ))}
+                </div>
+
+                {hasSeenIntakeResult ? (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-xs">
+                    <span className="text-muted-foreground">
+                      {isZh
+                        ? "已看到实际产出？可以把这套立项与报价流按你的业务模板定制上线。"
+                        : "Like the output? Get this intake & proposal workflow tailored to your business."}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={PERSONAL_WEBSITE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({ size: "sm" })}
+                      >
+                        {isZh ? "用我的流程定制" : "Customize for My Workflow"}
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </a>
+                      <a
+                        href={UPWORK_PROFILE_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                      >
+                        Upwork
+                        <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  </div>
+                ) : null}
+              </section>
 
               {/* 30 秒交互体验引导条 */}
               <DemoGuidedTour
@@ -854,6 +988,13 @@ export function DemoWorkspace() {
           {activeTab === "ai-intake" ? (
             <AiIntakeWorkbench
               mode="demo"
+              initialBrief={selectedSampleBrief}
+              autoAnalyzeNonce={autoAnalyzeNonce}
+              openSamplePreviewNonce={openSamplePreviewNonce}
+              onProposalExported={() => {
+                setHasSeenIntakeResult(true);
+                setTourProgress((prev) => ({ ...prev, triedAiIntake: true }));
+              }}
               onAnalyze={handleDemoAnalyze}
               onCommit={handleDemoCommit}
             />

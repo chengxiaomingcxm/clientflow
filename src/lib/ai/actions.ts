@@ -4,9 +4,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requireAuthenticatedUser } from "@/lib/auth/user";
-import { createClient, getClientById } from "@/lib/clients/queries";
-import { createProject } from "@/lib/projects/queries";
-import { createTask } from "@/lib/tasks/queries";
 import {
   aiByokOverrideSchema,
   aiIntakeCommitSchema,
@@ -16,13 +13,14 @@ import {
   type AiIntakeProposal,
 } from "@/lib/validation/ai-intake";
 
+import { commitAiIntakeAtomically } from "./commit";
 import { analyzeClientBrief } from "./intake-service";
 
 /**
  * 受保护区 AI 需求立项 Server Actions。
  *
  * 所有操作都必须先经 `requireAuthenticatedUser()` 验证服务端 Session，
- * 再使用 Zod 校验所有字段，最终通过现有的租户隔离 DAL（叠加 PostgreSQL RLS）落库。
+ * 再使用 Zod 校验所有字段，最终通过原子数据库事务 RPC（叠加 PostgreSQL RLS 与幂等键）落库。
  */
 
 export type AnalyzeBriefActionResult =
@@ -87,11 +85,12 @@ export async function analyzeClientBriefAction(
 }
 
 /**
- * 将人工复核确认后的立项方案写入当前登录租户的数据库：
+ * 将人工复核确认后的立项方案以单个数据库事务原子写入当前登录租户：
  * 1) 关联已有客户（二次校验归属）或创建新客户；
  * 2) 创建关联项目；
- * 3) 批量创建交付任务；
- * 4) 刷新缓存并跳转至新项目详情页。
+ * 3) 批量创建全部交付任务；
+ * 4) 写入幂等记录，防止重复提交或失败重试产生重复数据；
+ * 5) 刷新缓存并跳转至新项目详情页。
  */
 export async function commitAiIntakeAction(
   payload: AiIntakeCommitInput,
@@ -113,68 +112,12 @@ export async function commitAiIntakeAction(
     };
   }
 
-  const { existingClientId, client: clientInput, project: projectInput, tasks } = parsed.data;
-
-  let resolvedClientId: string;
-
-  if (existingClientId) {
-    const existing = await getClientById(auth.user.id, existingClientId);
-    if (!existing.ok) {
-      return {
-        ok: false,
-        message: existing.failure.message,
-      };
-    }
-    resolvedClientId = existing.client.id;
-  } else {
-    const createdClient = await createClient(auth.user.id, clientInput);
-    if (!createdClient.ok) {
-      return {
-        ok: false,
-        message: createdClient.failure.message,
-      };
-    }
-    resolvedClientId = createdClient.client.id;
-  }
-
-  const createdProject = await createProject(auth.user.id, {
-    clientId: resolvedClientId,
-    name: projectInput.name,
-    description: projectInput.description,
-    status: projectInput.status,
-    value: projectInput.value,
-    startDate: projectInput.startDate,
-    dueDate: projectInput.dueDate,
-  });
-
-  if (!createdProject.ok) {
+  const committed = await commitAiIntakeAtomically(auth.user.id, parsed.data);
+  if (!committed.ok) {
     return {
       ok: false,
-      message: createdProject.failure.message,
+      message: committed.message,
     };
-  }
-
-  for (const task of tasks) {
-    const createdTask = await createTask(auth.user.id, {
-      projectId: createdProject.project.id,
-      title: task.title,
-      description: task.description,
-      status: "todo",
-      priority: task.priority,
-      dueDate: task.dueDate,
-    });
-
-    if (!createdTask.ok) {
-      revalidatePath("/dashboard");
-      revalidatePath("/clients");
-      revalidatePath("/projects");
-      revalidatePath("/tasks");
-
-      return {
-        ok: false,
-        message: `Project "${createdProject.project.name}" was created, but one task could not be saved. Open the project to finish adding tasks.`,
-      };
-    }
   }
 
   revalidatePath("/dashboard");
@@ -182,5 +125,5 @@ export async function commitAiIntakeAction(
   revalidatePath("/projects");
   revalidatePath("/tasks");
 
-  redirect(`/projects/${createdProject.project.id}`);
+  redirect(`/projects/${committed.projectId}`);
 }

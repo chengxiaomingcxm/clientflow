@@ -6,8 +6,48 @@ import type { TaskPriority } from "@/types/database";
  * AI 立项草案商业报价单（Statement of Work & Commercial Proposal）导出工具。
  *
  * 将用户人工审核并编辑后的结构化立项方案，一键格式化为可直接发送给客户或导入 Notion / Upwork 的
- * Markdown 报价提案，并自动按 40% / 30% / 30% 拆分建议付款里程碑。
+ * Markdown 报价提案，支持自定义付款比例、报价有效期、交付范围与待确认项提示。
  */
+
+export type PaymentSplit = {
+  kickoffPct: number;
+  midpointPct: number;
+  launchPct: number;
+};
+
+export const DEFAULT_PAYMENT_SPLIT: PaymentSplit = {
+  kickoffPct: 40,
+  midpointPct: 30,
+  launchPct: 30,
+};
+
+export type PaymentSplitPreset = {
+  id: string;
+  labelEn: string;
+  labelZh: string;
+  split: PaymentSplit;
+};
+
+export const PAYMENT_SPLIT_PRESETS: readonly PaymentSplitPreset[] = [
+  {
+    id: "40-30-30",
+    labelEn: "40 / 30 / 30 (Standard)",
+    labelZh: "40% / 30% / 30%（标准三期）",
+    split: { kickoffPct: 40, midpointPct: 30, launchPct: 30 },
+  },
+  {
+    id: "50-0-50",
+    labelEn: "50 / 50 (Kickoff & Launch)",
+    labelZh: "50% / 50%（启动与上线两期）",
+    split: { kickoffPct: 50, midpointPct: 0, launchPct: 50 },
+  },
+  {
+    id: "30-40-30",
+    labelEn: "30 / 40 / 30 (Milestone-heavy)",
+    labelZh: "30% / 40% / 30%（重中期验收）",
+    split: { kickoffPct: 30, midpointPct: 40, launchPct: 30 },
+  },
+];
 
 export type ProposalExportInput = {
   summary: string;
@@ -30,6 +70,14 @@ export type ProposalExportInput = {
   }[];
   assumptions: readonly string[];
   risks: readonly string[];
+  /** 可选：自定义三期付款比例（默认 40% / 30% / 30%）。 */
+  paymentSplit?: PaymentSplit;
+  /** 可选：报价有效期（ISO 日期 YYYY-MM-DD）。 */
+  validUntil?: string;
+  /** 可选：可编辑的交付范围与边界说明。 */
+  scopeNotes?: string;
+  /** 可选：尚未确认的关键项，提示客户在签约前明确。 */
+  pendingConfirmations?: readonly string[];
 };
 
 const PRIORITY_LABELS: Record<Locale, Record<TaskPriority, string>> = {
@@ -42,20 +90,83 @@ function parseBudget(raw: string | number): number {
   return Number.isFinite(num) && num >= 0 ? num : 0;
 }
 
-/** 计算建议的三期付款里程碑（40% 启动 / 30% 中期验收 / 30% 交付上线）。 */
-export function computePaymentMilestones(totalAmount: number): {
+/** 校验三期付款比例是否均为 0-100 的数字且合计为 100%。 */
+export function validatePaymentSplit(split: PaymentSplit): {
+  valid: boolean;
+  total: number;
+} {
+  const kickoff = Number.isFinite(split.kickoffPct) ? split.kickoffPct : 0;
+  const midpoint = Number.isFinite(split.midpointPct) ? split.midpointPct : 0;
+  const launch = Number.isFinite(split.launchPct) ? split.launchPct : 0;
+  const total = Math.round((kickoff + midpoint + launch) * 100) / 100;
+  const inRange =
+    kickoff >= 0 &&
+    kickoff <= 100 &&
+    midpoint >= 0 &&
+    midpoint <= 100 &&
+    launch >= 0 &&
+    launch <= 100;
+
+  return {
+    valid: inRange && total === 100,
+    total,
+  };
+}
+
+/** 规范化付款比例；若不合法则安全回退到默认 40 / 30 / 30。 */
+export function normalizePaymentSplit(split?: PaymentSplit): PaymentSplit {
+  if (!split) {
+    return DEFAULT_PAYMENT_SPLIT;
+  }
+  const check = validatePaymentSplit(split);
+  if (!check.valid) {
+    return DEFAULT_PAYMENT_SPLIT;
+  }
+  return {
+    kickoffPct: Math.round(split.kickoffPct),
+    midpointPct: Math.round(split.midpointPct),
+    launchPct: Math.round(split.launchPct),
+  };
+}
+
+/** 生成默认报价有效期（默认在基准日后 14 天）。 */
+export function buildDefaultValidUntil(referenceDate = new Date()): string {
+  const copy = new Date(referenceDate.getTime());
+  copy.setUTCDate(copy.getUTCDate() + 14);
+  return copy.toISOString().slice(0, 10);
+}
+
+/** 计算建议付款里程碑（默认 40% / 30% / 30%，支持自定义比例且无分位误差）。 */
+export function computePaymentMilestones(
+  totalAmount: number,
+  split: PaymentSplit = DEFAULT_PAYMENT_SPLIT,
+): {
   kickoff: number;
   midpoint: number;
   launch: number;
 } {
+  const safeSplit = normalizePaymentSplit(split);
   const totalCents = Math.round(Math.max(0, totalAmount) * 100);
-  const kickoffCents = Math.round(totalCents * 0.4);
-  const midpointCents = Math.round(totalCents * 0.3);
-  const launchCents = totalCents - kickoffCents - midpointCents;
+
+  const kickoffCents = Math.round((totalCents * safeSplit.kickoffPct) / 100);
+  const midpointCents =
+    safeSplit.midpointPct === 0 ? 0 : Math.round((totalCents * safeSplit.midpointPct) / 100);
+  const launchCents = safeSplit.launchPct === 0 ? 0 : totalCents - kickoffCents - midpointCents;
+
+  // 若尾款比例为 0（如 50/50 放在前两期或 100/0/0），将四舍五入余数归入最后一个非零期次
+  let adjustedKickoff = kickoffCents;
+  let adjustedMidpoint = midpointCents;
+  if (safeSplit.launchPct === 0) {
+    if (safeSplit.midpointPct > 0) {
+      adjustedMidpoint = totalCents - kickoffCents;
+    } else {
+      adjustedKickoff = totalCents;
+    }
+  }
 
   return {
-    kickoff: kickoffCents / 100,
-    midpoint: midpointCents / 100,
+    kickoff: adjustedKickoff / 100,
+    midpoint: adjustedMidpoint / 100,
     launch: launchCents / 100,
   };
 }
@@ -70,16 +181,121 @@ export function buildProposalFilename(projectName: string): string {
   return `proposal-${slug || "clientflow-sow"}.md`;
 }
 
+/** 供访客直接预览的一键商业报价单样例（中英双语）。 */
+export function getSampleProposalInput(locale: Locale): ProposalExportInput {
+  if (locale === "zh") {
+    return {
+      summary:
+        "为星河视觉设计打造新版品牌官网、客户需求预约表单及内部报价跟进看板，预计 4 周上线。",
+      client: {
+        name: "林晓峰",
+        company: "星河视觉设计",
+        email: "lin@xinghedesign.cn",
+        phone: "138-0013-8821",
+      },
+      project: {
+        name: "星河设计工作室官网与预约系统",
+        value: 35000,
+        startDate: "2026-12-20",
+        dueDate: "2027-01-20",
+      },
+      tasks: [
+        {
+          title: "品牌首页与作品集瀑布流展示（含移动端适配）",
+          priority: "high",
+          dueDate: "2027-01-02",
+        },
+        { title: "客户在线提交需求表单与自动邮件通知", priority: "high", dueDate: "2027-01-08" },
+        { title: "内部线索看板与项目报价状态跟踪", priority: "medium", dueDate: "2027-01-15" },
+        {
+          title: "生产环境部署、域名绑定与性能安全验收",
+          priority: "medium",
+          dueDate: "2027-01-20",
+        },
+      ],
+      assumptions: [
+        "品牌视觉素材与案例文案由客户方在启动后 3 个工作日内提供。",
+        "包含 2 轮视觉与交互微调，超出约定范围的新功能将单独评估排期与费用。",
+      ],
+      risks: ["若域名备案或企业邮箱 SMTP 凭证延迟交付，可能顺延上线日期。"],
+      paymentSplit: { kickoffPct: 40, midpointPct: 30, launchPct: 30 },
+      validUntil: "2026-12-31",
+      scopeNotes:
+        "本次交付包含响应式官网前台、在线咨询预约表单、内部线索与报价状态看板以及生产部署；不含定制 ERP 对接与第三方付费插件采购费用。",
+      pendingConfirmations: ["确认是否需要多语言（中/英）切换以及旧站 SEO 301 重定向清单。"],
+    };
+  }
+
+  return {
+    summary:
+      "Redesign Vertex Analytics marketing site and interactive pricing calculator ahead of Series A launch, including Stripe handoff and Core Web Vitals sign-off.",
+    client: {
+      name: "Sarah Chen",
+      company: "Vertex Analytics",
+      email: "sarah@vertexanalytics.io",
+      phone: "+1 (415) 555-0189",
+    },
+    project: {
+      name: "Q1 Marketing Site & Pricing Page Redesign",
+      value: 12500,
+      startDate: "2026-12-10",
+      dueDate: "2027-01-15",
+    },
+    tasks: [
+      {
+        title: "Audit conversion funnel & wireframe landing + pricing pages",
+        priority: "high",
+        dueDate: "2026-12-18",
+      },
+      {
+        title: "Build responsive Next.js marketing pages & pricing calculator",
+        priority: "high",
+        dueDate: "2027-01-04",
+      },
+      {
+        title: "Implement Stripe checkout handoff & analytics tracking",
+        priority: "medium",
+        dueDate: "2027-01-10",
+      },
+      {
+        title: "Core Web Vitals, SEO metadata & accessibility sign-off",
+        priority: "medium",
+        dueDate: "2027-01-15",
+      },
+    ],
+    assumptions: [
+      "Final marketing copy and brand assets are supplied by client prior to design sprint.",
+      "Includes two rounds of revision per milestone; out-of-scope additions are estimated separately.",
+    ],
+    risks: [
+      "Holiday availability around late December may compress QA turnaround if feedback is delayed.",
+    ],
+    paymentSplit: { kickoffPct: 40, midpointPct: 30, launchPct: 30 },
+    validUntil: "2026-12-24",
+    scopeNotes:
+      "Includes 6 responsive marketing pages, interactive pricing calculator, Stripe checkout handoff, and production launch. Excludes CMS migration of legacy blog posts.",
+    pendingConfirmations: [
+      "Confirm final list of analytics events (PostHog / GA4) before sprint 2.",
+    ],
+  };
+}
+
 /** 根据当前审核草案生成可直接发给客户的商业报价提案（Markdown 格式）。 */
 export function buildProposalMarkdown(input: ProposalExportInput, locale: Locale): string {
   const budget = parseBudget(input.project.value);
-  const milestones = computePaymentMilestones(budget);
+  const split = normalizePaymentSplit(input.paymentSplit);
+  const milestones = computePaymentMilestones(budget, split);
   const clientLine = [input.client.name, input.client.company].filter(Boolean).join(" · ");
   const contactLine = [input.client.email, input.client.phone].filter(Boolean).join(" | ");
   const timeline =
     input.project.startDate && input.project.dueDate
       ? `${input.project.startDate} → ${input.project.dueDate}`
-      : input.project.dueDate || "TBD";
+      : input.project.dueDate || (locale === "zh" ? "待确认" : "TBD");
+  const validUntil = input.validUntil?.trim();
+  const scopeNotes = input.scopeNotes?.trim();
+  const pendingConfirmations = (input.pendingConfirmations ?? []).filter(
+    (item) => item.trim().length > 0,
+  );
 
   if (locale === "zh") {
     const taskRows = input.tasks
@@ -88,6 +304,24 @@ export function buildProposalMarkdown(input: ProposalExportInput, locale: Locale
           `| ${index + 1} | ${task.title || "待定交付项"} | ${PRIORITY_LABELS.zh[task.priority]} | ${task.dueDate || "待定"} |`,
       )
       .join("\n");
+
+    const paymentLines = [
+      ...(split.kickoffPct > 0
+        ? [
+            `- **启动款（${split.kickoffPct}%）**：${formatProjectValue(milestones.kickoff)} — 方案确认与项目启动`,
+          ]
+        : []),
+      ...(split.midpointPct > 0
+        ? [
+            `- **中期验收款（${split.midpointPct}%）**：${formatProjectValue(milestones.midpoint)} — 核心功能可交互演示验收`,
+          ]
+        : []),
+      ...(split.launchPct > 0
+        ? [
+            `- **尾款（${split.launchPct}%）**：${formatProjectValue(milestones.launch)} — 全量交付与生产部署上线`,
+          ]
+        : []),
+    ];
 
     const assumptionList =
       input.assumptions.length > 0
@@ -110,26 +344,35 @@ export function buildProposalMarkdown(input: ProposalExportInput, locale: Locale
       ...(contactLine ? [`- **联系方式**：${contactLine}`] : []),
       `- **预计交付周期**：${timeline}`,
       `- **报价总额**：**${formatProjectValue(budget)}**`,
+      ...(validUntil ? [`- **报价有效期**：至 ${validUntil}`] : []),
       "",
-      "## 2. 交付里程碑与工作清单",
+      ...(scopeNotes
+        ? ["## 2. 交付范围与边界说明", "", scopeNotes, "", "## 3. 交付里程碑与工作清单"]
+        : ["## 2. 交付里程碑与工作清单"]),
       "",
       "| # | 交付内容 | 优先级 | 预计完成日期 |",
       "| - | --- | --- | --- |",
       taskRows,
       "",
-      "## 3. 建议付款节点",
+      `## ${scopeNotes ? "4" : "3"}. 建议付款节点`,
       "",
-      `- **启动款（40%）**：${formatProjectValue(milestones.kickoff)} — 方案确认与项目启动`,
-      `- **中期验收款（30%）**：${formatProjectValue(milestones.midpoint)} — 核心功能可交互演示验收`,
-      `- **尾款（30%）**：${formatProjectValue(milestones.launch)} — 全量交付与生产部署上线`,
+      ...paymentLines,
       "",
-      "## 4. 范围假设（Scope Assumptions）",
+      `## ${scopeNotes ? "5" : "4"}. 范围假设（Scope Assumptions）`,
       "",
       assumptionList,
       "",
-      "## 5. 商业与交付风险提示（Risks & Safeguards）",
+      `## ${scopeNotes ? "6" : "5"}. 商业与交付风险提示（Risks & Safeguards）`,
       "",
       riskList,
+      ...(pendingConfirmations.length > 0
+        ? [
+            "",
+            `## ${scopeNotes ? "7" : "6"}. 签约前待确认项`,
+            "",
+            ...pendingConfirmations.map((item) => `- [ ] ${item}`),
+          ]
+        : []),
       "",
       "---",
       "_由 ClientFlow 生成 · 如确认本方案范围与排期，请回复确认后即可启动排期。_",
@@ -142,6 +385,24 @@ export function buildProposalMarkdown(input: ProposalExportInput, locale: Locale
         `| ${index + 1} | ${task.title || "TBD Deliverable"} | ${PRIORITY_LABELS.en[task.priority]} | ${task.dueDate || "TBD"} |`,
     )
     .join("\n");
+
+  const paymentLines = [
+    ...(split.kickoffPct > 0
+      ? [
+          `- **Kickoff Deposit (${split.kickoffPct}%)**: ${formatProjectValue(milestones.kickoff)} — Scope sign-off & project kickoff`,
+        ]
+      : []),
+    ...(split.midpointPct > 0
+      ? [
+          `- **Midpoint Review (${split.midpointPct}%)**: ${formatProjectValue(milestones.midpoint)} — Staging review of core deliverables`,
+        ]
+      : []),
+    ...(split.launchPct > 0
+      ? [
+          `- **Final Delivery (${split.launchPct}%)**: ${formatProjectValue(milestones.launch)} — Production handoff & launch sign-off`,
+        ]
+      : []),
+  ];
 
   const assumptionList =
     input.assumptions.length > 0
@@ -164,26 +425,35 @@ export function buildProposalMarkdown(input: ProposalExportInput, locale: Locale
     ...(contactLine ? [`- **Contact**: ${contactLine}`] : []),
     `- **Target Timeline**: ${timeline}`,
     `- **Estimated Investment**: **${formatProjectValue(budget)}**`,
+    ...(validUntil ? [`- **Proposal Valid Until**: ${validUntil}`] : []),
     "",
-    "## 2. Deliverables & Milestones",
+    ...(scopeNotes
+      ? ["## 2. Delivery Scope & Boundaries", "", scopeNotes, "", "## 3. Deliverables & Milestones"]
+      : ["## 2. Deliverables & Milestones"]),
     "",
     "| # | Deliverable | Priority | Target Date |",
     "| - | --- | --- | --- |",
     taskRows,
     "",
-    "## 3. Suggested Payment Schedule",
+    `## ${scopeNotes ? "4" : "3"}. Suggested Payment Schedule`,
     "",
-    `- **Kickoff Deposit (40%)**: ${formatProjectValue(milestones.kickoff)} — Scope sign-off & project kickoff`,
-    `- **Midpoint Review (30%)**: ${formatProjectValue(milestones.midpoint)} — Staging review of core deliverables`,
-    `- **Final Delivery (30%)**: ${formatProjectValue(milestones.launch)} — Production handoff & launch sign-off`,
+    ...paymentLines,
     "",
-    "## 4. Scope Assumptions",
+    `## ${scopeNotes ? "5" : "4"}. Scope Assumptions`,
     "",
     assumptionList,
     "",
-    "## 5. Commercial & Delivery Risks",
+    `## ${scopeNotes ? "6" : "5"}. Commercial & Delivery Risks`,
     "",
     riskList,
+    ...(pendingConfirmations.length > 0
+      ? [
+          "",
+          `## ${scopeNotes ? "7" : "6"}. Open Items to Confirm`,
+          "",
+          ...pendingConfirmations.map((item) => `- [ ] ${item}`),
+        ]
+      : []),
     "",
     "---",
     "_Prepared with ClientFlow · Reply to approve scope and lock in the kickoff date._",

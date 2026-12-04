@@ -38,11 +38,17 @@ function readMigrationFiles(): { name: string; sql: string }[] {
 const migrationFiles = readMigrationFiles();
 const sql = migrationFiles.map((file) => file.sql).join("\n");
 const coreMigrationsSql = migrationFiles
-  .filter((file) => !file.name.includes("billing_and_team_rbac"))
+  .filter(
+    (file) =>
+      !file.name.includes("billing_and_team_rbac") &&
+      !file.name.includes("ai_intake_atomic_commit"),
+  )
   .map((file) => file.sql)
   .join("\n");
 const billingRbacSql =
   migrationFiles.find((file) => file.name.includes("billing_and_team_rbac"))?.sql ?? "";
+const aiAtomicCommitSql =
+  migrationFiles.find((file) => file.name.includes("ai_intake_atomic_commit"))?.sql ?? "";
 const TENANT_TABLES = ["profiles", "clients", "projects", "tasks"] as const;
 
 type Policy = { table: string; command: string; role: string; body: string };
@@ -276,5 +282,27 @@ describe("billing and team RBAC migration", () => {
       /revoke all on table public\.stripe_webhook_events from authenticated;/,
     );
     expect(allPolicies.filter((policy) => policy.table === "stripe_webhook_events")).toEqual([]);
+  });
+});
+
+describe("AI intake atomic commit migration", () => {
+  it("creates ai_intake_commits with RLS, composite tenant FKs, and per-tenant idempotency key", () => {
+    expect(aiAtomicCommitSql).toMatch(/create table public\.ai_intake_commits \(/);
+    expect(aiAtomicCommitSql).toMatch(/primary key \(user_id, idempotency_key\)/);
+    expect(aiAtomicCommitSql).toMatch(
+      /alter table public\.ai_intake_commits enable row level security;/,
+    );
+    expect(aiAtomicCommitSql).toMatch(/revoke all on table public\.ai_intake_commits from anon;/);
+    expect(aiAtomicCommitSql).toMatch(/references public\.clients \(id, user_id\)/);
+    expect(aiAtomicCommitSql).toMatch(/references public\.projects \(id, user_id\)/);
+  });
+
+  it("defines commit_ai_intake as security invoker with advisory lock and atomic writes", () => {
+    expect(aiAtomicCommitSql).toMatch(/create or replace function public\.commit_ai_intake\(/);
+    expect(aiAtomicCommitSql).toMatch(/security invoker/);
+    expect(aiAtomicCommitSql).toMatch(/pg_advisory_xact_lock/);
+    expect(aiAtomicCommitSql).toMatch(
+      /revoke all on function public\.commit_ai_intake\(.*\) from public, anon;/,
+    );
   });
 });

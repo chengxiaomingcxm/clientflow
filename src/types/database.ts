@@ -339,9 +339,52 @@ export type Database = {
         };
         Relationships: [];
       };
+      ai_intake_commits: {
+        Row: {
+          user_id: string;
+          idempotency_key: string;
+          client_id: string;
+          project_id: string;
+          task_count: number;
+          created_at: string;
+        };
+        Insert: {
+          user_id: string;
+          idempotency_key: string;
+          client_id: string;
+          project_id: string;
+          task_count: number;
+          created_at?: string;
+        };
+        Update: {
+          user_id?: string;
+          idempotency_key?: string;
+          client_id?: string;
+          project_id?: string;
+          task_count?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      commit_ai_intake: {
+        Args: {
+          p_idempotency_key: string;
+          p_existing_client_id: string | null;
+          p_client: Json;
+          p_project: Json;
+          p_tasks: Json;
+        };
+        Returns: {
+          client_id: string;
+          project_id: string;
+          task_count: number;
+          replayed: boolean;
+        }[];
+      };
+    };
     Enums: {
       project_status: ProjectStatus;
       task_status: TaskStatus;

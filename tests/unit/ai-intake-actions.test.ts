@@ -4,10 +4,7 @@ const {
   mockRedirect,
   mockRevalidatePath,
   mockRequireAuthenticatedUser,
-  mockCreateClient,
-  mockGetClientById,
-  mockCreateProject,
-  mockCreateTask,
+  mockCommitAiIntakeAtomically,
   mockAnalyzeClientBrief,
 } = vi.hoisted(() => ({
   mockRedirect: vi.fn((url: string) => {
@@ -15,10 +12,7 @@ const {
   }),
   mockRevalidatePath: vi.fn(),
   mockRequireAuthenticatedUser: vi.fn(),
-  mockCreateClient: vi.fn(),
-  mockGetClientById: vi.fn(),
-  mockCreateProject: vi.fn(),
-  mockCreateTask: vi.fn(),
+  mockCommitAiIntakeAtomically: vi.fn(),
   mockAnalyzeClientBrief: vi.fn(),
 }));
 
@@ -27,23 +21,22 @@ vi.mock("next/cache", () => ({ revalidatePath: mockRevalidatePath }));
 vi.mock("@/lib/auth/user", () => ({
   requireAuthenticatedUser: mockRequireAuthenticatedUser,
 }));
-vi.mock("@/lib/clients/queries", () => ({
-  createClient: mockCreateClient,
-  getClientById: mockGetClientById,
-}));
-vi.mock("@/lib/projects/queries", () => ({
-  createProject: mockCreateProject,
-}));
-vi.mock("@/lib/tasks/queries", () => ({
-  createTask: mockCreateTask,
-}));
+vi.mock("@/lib/ai/commit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/ai/commit")>();
+  return {
+    ...actual,
+    commitAiIntakeAtomically: mockCommitAiIntakeAtomically,
+  };
+});
 vi.mock("@/lib/ai/intake-service", () => ({
   analyzeClientBrief: mockAnalyzeClientBrief,
 }));
 
 import { analyzeClientBriefAction, commitAiIntakeAction } from "@/lib/ai/actions";
+import { resolveCommitIdempotencyKey } from "@/lib/ai/commit";
 
 const VALID_COMMIT_PAYLOAD = {
+  idempotencyKey: "intake-test-key-0001",
   existingClientId: null,
   client: {
     name: "Sarah Chen",
@@ -92,63 +85,104 @@ describe("AI intake Server Actions", () => {
     expect(mockAnalyzeClientBrief).not.toHaveBeenCalled();
   });
 
-  it("creates client, project, and tasks under the authenticated user and redirects", async () => {
+  it("commits client, project, and tasks atomically under the authenticated user and redirects", async () => {
     mockRequireAuthenticatedUser.mockResolvedValue({
       ok: true,
       user: { id: "user-123", email: "owner@example.com" },
     });
-    mockCreateClient.mockResolvedValue({
+    mockCommitAiIntakeAtomically.mockResolvedValue({
       ok: true,
-      client: { id: "11111111-1111-4111-8111-111111111111", name: "Sarah Chen" },
-    });
-    mockCreateProject.mockResolvedValue({
-      ok: true,
-      project: { id: "22222222-2222-4222-8222-222222222222", name: "Q1 Redesign" },
-    });
-    mockCreateTask.mockResolvedValue({
-      ok: true,
-      task: { id: "33333333-3333-4333-8333-333333333333" },
+      clientId: "11111111-1111-4111-8111-111111111111",
+      projectId: "22222222-2222-4222-8222-222222222222",
+      taskCount: 2,
+      replayed: false,
     });
 
     await expect(commitAiIntakeAction(VALID_COMMIT_PAYLOAD)).rejects.toThrow(
       "NEXT_REDIRECT:/projects/22222222-2222-4222-8222-222222222222",
     );
 
-    expect(mockCreateClient).toHaveBeenCalledWith("user-123", VALID_COMMIT_PAYLOAD.client);
-    expect(mockCreateProject).toHaveBeenCalledWith(
-      "user-123",
-      expect.objectContaining({
-        clientId: "11111111-1111-4111-8111-111111111111",
-        name: "Q1 Redesign",
-        value: 12500,
-      }),
-    );
-    expect(mockCreateTask).toHaveBeenCalledTimes(2);
+    expect(mockCommitAiIntakeAtomically).toHaveBeenCalledWith("user-123", VALID_COMMIT_PAYLOAD);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/dashboard");
     expect(mockRevalidatePath).toHaveBeenCalledWith("/projects");
   });
 
-  it("links to an existing tenant-owned client instead of creating a duplicate", async () => {
+  it("links to an existing tenant-owned client in the same atomic transaction", async () => {
     const existingId = "44444444-4444-4444-8444-444444444444";
     mockRequireAuthenticatedUser.mockResolvedValue({
       ok: true,
       user: { id: "user-123", email: "owner@example.com" },
     });
-    mockGetClientById.mockResolvedValue({
+    mockCommitAiIntakeAtomically.mockResolvedValue({
       ok: true,
-      client: { id: existingId, name: "Existing Client" },
+      clientId: existingId,
+      projectId: "55555555-5555-4555-8555-555555555555",
+      taskCount: 2,
+      replayed: false,
     });
-    mockCreateProject.mockResolvedValue({
-      ok: true,
-      project: { id: "55555555-5555-4555-8555-555555555555", name: "Q1 Redesign" },
-    });
-    mockCreateTask.mockResolvedValue({ ok: true, task: { id: "task-1" } });
 
     await expect(
       commitAiIntakeAction({ ...VALID_COMMIT_PAYLOAD, existingClientId: existingId }),
     ).rejects.toThrow("NEXT_REDIRECT:/projects/55555555-5555-4555-8555-555555555555");
 
-    expect(mockGetClientById).toHaveBeenCalledWith("user-123", existingId);
-    expect(mockCreateClient).not.toHaveBeenCalled();
+    expect(mockCommitAiIntakeAtomically).toHaveBeenCalledWith(
+      "user-123",
+      expect.objectContaining({ existingClientId: existingId }),
+    );
+  });
+
+  it("returns a safe retry error without revalidating or redirecting when the transaction rolls back", async () => {
+    mockRequireAuthenticatedUser.mockResolvedValue({
+      ok: true,
+      user: { id: "user-123", email: "owner@example.com" },
+    });
+    mockCommitAiIntakeAtomically.mockResolvedValue({
+      ok: false,
+      code: "database_error",
+      message:
+        "Could not save the proposal right now. No partial records were created — you can safely retry.",
+    });
+
+    const result = await commitAiIntakeAction(VALID_COMMIT_PAYLOAD);
+    expect(result).toEqual({
+      ok: false,
+      message:
+        "Could not save the proposal right now. No partial records were created — you can safely retry.",
+    });
+    expect(mockRevalidatePath).not.toHaveBeenCalled();
+    expect(mockRedirect).not.toHaveBeenCalled();
+  });
+
+  it("safely replays an idempotent duplicate submission to the originally created project", async () => {
+    mockRequireAuthenticatedUser.mockResolvedValue({
+      ok: true,
+      user: { id: "user-123", email: "owner@example.com" },
+    });
+    mockCommitAiIntakeAtomically.mockResolvedValue({
+      ok: true,
+      clientId: "11111111-1111-4111-8111-111111111111",
+      projectId: "22222222-2222-4222-8222-222222222222",
+      taskCount: 2,
+      replayed: true,
+    });
+
+    await expect(commitAiIntakeAction(VALID_COMMIT_PAYLOAD)).rejects.toThrow(
+      "NEXT_REDIRECT:/projects/22222222-2222-4222-8222-222222222222",
+    );
+  });
+
+  it("preserves explicit idempotency keys and derives deterministic fallback keys", () => {
+    expect(resolveCommitIdempotencyKey("user-1", VALID_COMMIT_PAYLOAD)).toBe(
+      "intake-test-key-0001",
+    );
+
+    const withoutKey = { ...VALID_COMMIT_PAYLOAD, idempotencyKey: undefined };
+    const keyA = resolveCommitIdempotencyKey("user-1", withoutKey);
+    const keyB = resolveCommitIdempotencyKey("user-1", withoutKey);
+    const keyOtherUser = resolveCommitIdempotencyKey("user-2", withoutKey);
+
+    expect(keyA).toBe(keyB);
+    expect(keyA).not.toBe(keyOtherUser);
+    expect(keyA.length).toBeGreaterThanOrEqual(16);
   });
 });

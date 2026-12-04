@@ -281,8 +281,14 @@ export const aiIntakeProposalSchema = z.object({
   risks: z.array(noteItemSchema).max(AI_PROPOSAL_MAX_NOTES).default([]),
 });
 
-/** 人工复核确认后用于落库的最终提交负载（支持关联已有客户或新建客户）。 */
+/** 人工复核确认后用于落库的最终提交负载（支持关联已有客户或新建客户，并携带幂等键）。 */
 export const aiIntakeCommitSchema = z.object({
+  idempotencyKey: z
+    .string()
+    .trim()
+    .min(8, { error: "Idempotency key must be at least 8 characters." })
+    .max(128, { error: "Idempotency key must be at most 128 characters." })
+    .optional(),
   existingClientId: nullableToEmpty(
     z
       .string()

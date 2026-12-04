@@ -26,8 +26,11 @@ function readPlanMetadata(value: string | undefined): SubscriptionPlan | null {
  *
  * 安全与可靠性保障：
  *  1. 使用原始请求体 + `stripe-signature` 强验签，拒绝任何未签名或伪造请求；
- *  2. 通过 `public.stripe_webhook_events(event_id)` 主键实现幂等去重，防止重复投递脏写；
- *  3. 仅在服务端使用 `service_role` 写入只读的 `subscriptions` 与 `billing_invoices` 表。
+ *  2. 先查询 `public.stripe_webhook_events(event_id)` 跳过已处理事件，待业务写入全部成功后才登记完成，
+ *     避免「已标记处理但业务未落库」的静默丢单；
+ *  3. 严格校验每一次数据库读写返回的 `error`，数据库暂时失败时返回 500 交由 Stripe 安全重试；
+ *  4. 针对乱序事件（如 `invoice.paid` 或无 `userId` 的订阅更新早于 `checkout.session.completed` 到达），
+ *     不登记完成并返回 503，等待 Stripe 退避重试后自动补齐。
  */
 export async function POST(request: Request) {
   const stripe = getStripeClient();
@@ -55,20 +58,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid Stripe webhook signature." }, { status: 400 });
   }
 
-  // 幂等登记：若 event_id 已存在（23505），直接返回 200 避免 Stripe 重试风暴
-  const { error: ledgerError } = await admin.from("stripe_webhook_events").insert({
-    event_id: event.id,
-    event_type: event.type,
-  });
+  // 1. 先检查是否已处理过该事件（不提前写入，确保失败或乱序可被 Stripe 重试）
+  const { data: existingEvent, error: lookupError } = await admin
+    .from("stripe_webhook_events")
+    .select("event_id")
+    .eq("event_id", event.id)
+    .maybeSingle();
 
-  if (ledgerError) {
-    if (ledgerError.code === "23505") {
-      return NextResponse.json({ received: true, duplicate: true });
-    }
-    console.error("[clientflow:stripe-webhook] ledger insert failed", ledgerError.code);
-    return NextResponse.json({ error: "Webhook ledger error." }, { status: 500 });
+  if (lookupError) {
+    console.error("[clientflow:stripe-webhook] ledger lookup failed", lookupError.code);
+    return NextResponse.json({ error: "Webhook ledger lookup error." }, { status: 500 });
   }
 
+  if (existingEvent?.event_id) {
+    return NextResponse.json({ received: true, duplicate: true });
+  }
+
+  // 2. 执行幂等业务写入，并检查每一次数据库操作结果
   try {
     switch (event.type) {
       case "checkout.session.completed": {
@@ -83,7 +89,7 @@ export async function POST(request: Request) {
             : (session.subscription?.id ?? null);
 
         if (userId) {
-          await admin.from("subscriptions").upsert({
+          const { error: upsertError } = await admin.from("subscriptions").upsert({
             user_id: userId,
             plan,
             status: "active",
@@ -91,6 +97,11 @@ export async function POST(request: Request) {
             stripe_subscription_id: subscriptionId,
             cancel_at_period_end: false,
           });
+
+          if (upsertError) {
+            console.error("[clientflow:stripe-webhook] checkout upsert failed", upsertError.code);
+            return NextResponse.json({ error: "Subscription sync failed." }, { status: 500 });
+          }
         }
         break;
       }
@@ -118,7 +129,7 @@ export async function POST(request: Request) {
         const userIdFromMeta = sub.metadata?.userId;
 
         if (userIdFromMeta) {
-          await admin.from("subscriptions").upsert({
+          const { error: upsertError } = await admin.from("subscriptions").upsert({
             user_id: userIdFromMeta,
             plan: resolvedPlan,
             status: mappedStatus,
@@ -127,8 +138,16 @@ export async function POST(request: Request) {
             current_period_end: currentPeriodEnd,
             cancel_at_period_end: sub.cancel_at_period_end,
           });
+
+          if (upsertError) {
+            console.error(
+              "[clientflow:stripe-webhook] subscription upsert failed",
+              upsertError.code,
+            );
+            return NextResponse.json({ error: "Subscription update failed." }, { status: 500 });
+          }
         } else if (customerId) {
-          await admin
+          const { data: updatedRows, error: updateError } = await admin
             .from("subscriptions")
             .update({
               plan: resolvedPlan,
@@ -137,7 +156,24 @@ export async function POST(request: Request) {
               current_period_end: currentPeriodEnd,
               cancel_at_period_end: sub.cancel_at_period_end,
             })
-            .eq("stripe_customer_id", customerId);
+            .eq("stripe_customer_id", customerId)
+            .select("user_id");
+
+          if (updateError) {
+            console.error(
+              "[clientflow:stripe-webhook] subscription update failed",
+              updateError.code,
+            );
+            return NextResponse.json({ error: "Subscription update failed." }, { status: 500 });
+          }
+
+          // 乱序保护：checkout.session.completed 尚未落库时返回 503，等待 Stripe 自动重试
+          if (!updatedRows || updatedRows.length === 0) {
+            return NextResponse.json(
+              { error: "Subscription record not yet provisioned; retry later." },
+              { status: 503 },
+            );
+          }
         }
         break;
       }
@@ -148,31 +184,50 @@ export async function POST(request: Request) {
           typeof invoice.customer === "string" ? invoice.customer : (invoice.customer?.id ?? null);
 
         if (customerId && invoice.id) {
-          const { data: subRow } = await admin
+          const { data: subRow, error: subLookupError } = await admin
             .from("subscriptions")
             .select("user_id")
             .eq("stripe_customer_id", customerId)
             .maybeSingle();
 
-          if (subRow?.user_id) {
-            await admin.from("billing_invoices").upsert(
-              {
-                user_id: subRow.user_id,
-                stripe_invoice_id: invoice.id,
-                amount_paid_cents: invoice.amount_paid ?? 0,
-                currency: (invoice.currency ?? "usd").toLowerCase().slice(0, 3),
-                status: invoice.status ?? "paid",
-                hosted_invoice_url: invoice.hosted_invoice_url ?? null,
-                invoice_pdf: invoice.invoice_pdf ?? null,
-                period_start: invoice.period_start
-                  ? new Date(invoice.period_start * 1000).toISOString()
-                  : null,
-                period_end: invoice.period_end
-                  ? new Date(invoice.period_end * 1000).toISOString()
-                  : null,
-              },
-              { onConflict: "stripe_invoice_id" },
+          if (subLookupError) {
+            console.error(
+              "[clientflow:stripe-webhook] invoice subscription lookup failed",
+              subLookupError.code,
             );
+            return NextResponse.json({ error: "Subscription lookup failed." }, { status: 500 });
+          }
+
+          // 乱序保护：invoice.paid 先于 checkout.session.completed 到达，不标记已处理并触发重试
+          if (!subRow?.user_id) {
+            return NextResponse.json(
+              { error: "Customer subscription not yet synced; retry later." },
+              { status: 503 },
+            );
+          }
+
+          const { error: invoiceError } = await admin.from("billing_invoices").upsert(
+            {
+              user_id: subRow.user_id,
+              stripe_invoice_id: invoice.id,
+              amount_paid_cents: invoice.amount_paid ?? 0,
+              currency: (invoice.currency ?? "usd").toLowerCase().slice(0, 3),
+              status: invoice.status ?? "paid",
+              hosted_invoice_url: invoice.hosted_invoice_url ?? null,
+              invoice_pdf: invoice.invoice_pdf ?? null,
+              period_start: invoice.period_start
+                ? new Date(invoice.period_start * 1000).toISOString()
+                : null,
+              period_end: invoice.period_end
+                ? new Date(invoice.period_end * 1000).toISOString()
+                : null,
+            },
+            { onConflict: "stripe_invoice_id" },
+          );
+
+          if (invoiceError) {
+            console.error("[clientflow:stripe-webhook] invoice upsert failed", invoiceError.code);
+            return NextResponse.json({ error: "Invoice sync failed." }, { status: 500 });
           }
         }
         break;
@@ -180,6 +235,20 @@ export async function POST(request: Request) {
 
       default:
         break;
+    }
+
+    // 3. 业务数据全部确认落库后，再登记幂等事件记录
+    const { error: ledgerError } = await admin.from("stripe_webhook_events").insert({
+      event_id: event.id,
+      event_type: event.type,
+    });
+
+    if (ledgerError) {
+      if (ledgerError.code === "23505") {
+        return NextResponse.json({ received: true, duplicate: true });
+      }
+      console.error("[clientflow:stripe-webhook] ledger insert failed", ledgerError.code);
+      return NextResponse.json({ error: "Webhook ledger error." }, { status: 500 });
     }
 
     return NextResponse.json({ received: true });

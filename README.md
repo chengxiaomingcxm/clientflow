@@ -23,12 +23,15 @@ down vague requests into tasks, drafting SOW proposals by hand, and reconciling 
 ClientFlow combines **AI-powered project intake & SOW generation** with a production-grade
 multi-tenant CRM:
 
-- **✨ AI Brief-to-Project Intake & Proposal Export (`/ai-intake` & `/demo`)** — Paste any
+- **✨ AI Brief-to-Project Intake & Editable Proposal Export (`/ai-intake` & `/demo`)** — Paste any
   unstructured client email, RFP, or meeting note (English or Chinese). ClientFlow runs a 4-stage
   structured extraction pipeline to produce a client profile, budget & timeline, prioritized tasks,
-  scope assumptions, and commercial risks — editable in a **human-in-the-loop review workbench**
-  with one-click **SOW / Commercial Proposal export (PDF print preview + Markdown copy/download +
-  40/30/30 payment milestones)**.
+  scope assumptions, and commercial risks — reviewable side-by-side against the **original client
+  brief** with **source tags (`From Brief` / `AI Suggested` / `To Confirm`)** and an open-items
+  checklist. Customize **payment split ratios (`40/30/30`, `50/50`, `30/40/30`, or custom %)**,
+  **quote validity date**, and **delivery scope boundaries**, preview a built-in **sample SOW
+  proposal** upfront, or export via **PDF print preview / Markdown copy & download**. Confirmed
+  drafts commit **atomically in one PostgreSQL transaction** with idempotency keys for safe retries.
 - **Real-Time Revenue Dashboard & Visual Analytics** — Track confirmed revenue, rolling 6-month
   revenue & pipeline velocity (aggregated from real database timestamps in `/dashboard` with
   integer-cent precision, plus an explicitly labeled demo baseline in `/demo`), portfolio status
@@ -94,7 +97,7 @@ Built as a **production AI workflow**, not a raw chat box:
 Production-ready monetization and team access control out of the box:
 
 - **Stripe Checkout & Customer Portal** — Authenticated owners upgrade across `Free`, `Pro` (\$19/mo), and `Agency` (\$49/mo) tiers via `/api/stripe/checkout` and self-manage payment methods, cancellations, and receipts via `/api/stripe/portal`.
-- **Signed & Idempotent Webhooks** — `/api/stripe/webhook` verifies `stripe-signature` on the raw payload, records processed `event_id`s in `public.stripe_webhook_events` to guarantee idempotency, and syncs `subscriptions` and `billing_invoices` server-side.
+- **Signed, Idempotent & Retry-Safe Webhooks** — `/api/stripe/webhook` verifies `stripe-signature` on the raw payload, checks every Supabase write error before recording processed `event_id`s in `public.stripe_webhook_events`, and returns retryable `500`/`503` responses on transient database failures or out-of-order events (`invoice.paid` / subscription updates arriving before `checkout.session.completed`).
 - **Tamper-Proof Entitlements** — `subscriptions` and `billing_invoices` are strictly **read-only (`SELECT`)** for `authenticated` users under PostgreSQL RLS, so clients can never self-upgrade; plan limits are enforced server-side.
 - **Granular RBAC (`/team` & `/demo`)** — Four workspace roles (`Owner`, `Admin`, `Member`, `Viewer`) with a visual permissions matrix. In [`/demo`](https://clientflow.chengxiaoming.dev/demo), visitors can switch roles and plans live from the top bar to verify read-only locks and quota enforcement immediately.
 
@@ -120,11 +123,12 @@ Production-ready monetization and team access control out of the box:
 - **Server-First Security Boundary** — Protected routes and AI Server Actions verify sessions
   server-side via `getUser()` with fail-closed redirects, shared Zod input validation,
   open-redirect protection, no account enumeration, and secret-key leak prevention.
-- **Full-Stack Automated Verification** — Backed by 44 Vitest unit/component test suites (322
-  passing tests covering CRM, auth, RBAC, Stripe webhook verification & idempotency, rolling
-  6-month revenue analytics, AI structured outputs, SOW proposal export, BYOK/SSRF guardrails, rate
-  limiting, dark mode & bilingual UI), real PostgreSQL 17 RLS integration tests, Playwright E2E
-  tests, and a 4-job GitHub Actions CI pipeline.
+- **Full-Stack Automated Verification** — Backed by 45 Vitest unit/component test suites (336
+  passing tests covering CRM, auth, RBAC, Stripe webhook verification, idempotency & out-of-order
+  retries, atomic AI intake commit & replay safety, draft review source detection, editable SOW
+  proposal export, rolling 6-month revenue analytics, AI structured outputs, BYOK/SSRF guardrails,
+  rate limiting, dark mode & bilingual UI), real PostgreSQL 17 RLS integration tests, Playwright
+  E2E tests, and a 4-job GitHub Actions CI pipeline.
 
 ```mermaid
 flowchart LR
@@ -145,7 +149,7 @@ For full database schema, AI security guardrails, route maps, and test architect
 | AI Engineering  | OpenAI-compatible Structured Outputs (`json_schema` + `json_object` fallback), BYOK + SSRF guardrails, Zod validation, rate limiting, sandbox fallback |
 | Styling & UI    | Tailwind CSS v4, shadcn/ui, Lucide Icons, Light/Dark Theme, `Cmd+K` Palette, Bilingual EN/ZH UI                                                        |
 | Database & Auth | PostgreSQL (Supabase), `@supabase/ssr`, Row Level Security                                                                                             |
-| Testing         | Vitest (322 unit tests across 44 suites), PostgreSQL 17 RLS suite, Playwright E2E                                                                      |
+| Testing         | Vitest (336 unit tests across 45 suites), PostgreSQL 17 RLS suite, Playwright E2E                                                                      |
 | Quality & CI    | ESLint (flat config), Prettier, TypeScript strict check, GitHub Actions                                                                                |
 
 ## Project Structure
@@ -157,9 +161,9 @@ clientflow/
 │   ├── components/           # Dashboard analytics charts, AI intake workbench, Kanban, RBAC, billing, theme
 │   ├── lib/                  # Supabase clients, Zod schemas, dashboard analytics, AI/BYOK/SSRF, SOW export, Stripe
 │   └── types/                # Shared database & domain TypeScript definitions
-├── supabase/migrations/      # PostgreSQL tables, RLS policies, composite tenant FKs & Stripe idempotency ledger
+├── supabase/migrations/      # PostgreSQL tables, RLS policies, atomic AI commit RPC & Stripe idempotency ledger
 ├── tests/
-│   ├── unit/                 # 44 Vitest unit & component suites (322 passing tests)
+│   ├── unit/                 # 45 Vitest unit & component suites (336 passing tests)
 │   ├── db/                   # Real PostgreSQL 17 RLS & trigger integration suites
 │   └── e2e/                  # Playwright end-to-end verification specs
 └── docs/                     # Architecture, security boundaries & demo screenshots

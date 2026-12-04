@@ -19,7 +19,7 @@
 
 独立开发者、自由职业者与小型设计/咨询工作室，经常要花大量时间把客户发来的微信长文、邮件或会议纪要手工整理进表格、拆成任务清单、编写正式报价单再核算在途金额。ClientFlow 将 **AI 需求立项与商业报价生成** 与 **生产级多租户 CRM** 融为一体：
 
-- **✨ AI 需求立项与报价单导出（`/ai-intake` & `/demo`）** —— 直接粘贴任意中英文客户邮件、微信需求或会议纪要，4 阶段 AI 流水线自动提取客户信息、项目报价与排期、带优先级的交付任务清单、范围假设及商业风险提示；支持人工复核编辑，并可一键**预览打印 PDF 商业报价单（SOW）**或**复制/下载 Markdown 报价方案**（自动按 40%/30%/30% 拆分付款里程碑）。
+- **✨ AI 需求立项与可编辑报价单导出（`/ai-intake` & `/demo`）** —— 直接粘贴任意中英文客户邮件、微信需求或会议纪要，4 阶段 AI 流水线自动提取客户信息、项目报价与排期、带优先级的交付任务清单、范围假设及商业风险提示；审核页并排展示**原始需求原文**与**导出前待确认项**，并标注来源（`来自客户需求` / `AI 建议` / `待确认`）。支持自定义**付款比例（`40/30/30`、`50/50`、`30/40/30` 或自由编辑）**、**报价有效期**与**交付范围边界**，内置一键**报价单样例预览**与 **PDF 打印 / Markdown 复制下载**；确认入库时通过单事务 PostgreSQL RPC + 幂等键原子写入，支持安全重试。
 - **实时营收与可视化分析看板（Dashboard）** —— 一屏掌握已确认营收（Completed Revenue）、动态滚动近 6 个月营收与管线趋势柱状图（真实 `/dashboard` 按数据库时间戳以整数分精度聚合，`/demo` 显式标注演示基线）、项目组合状态分布条、项目彩色进度条与逾期/临期提醒。
 - **统一客户档案（Clients）** —— 支持按姓名/公司/邮箱实时检索，自动汇总每位客户的关联项目数与合同总额，并在数据库层防止误删仍有关联项目的客户。
 - **项目进度与侧滑详情抽屉（Projects）** —— 支持关键词搜索与状态筛选；点击任意项目即可打开右侧详情抽屉，直接查看预算排期、修改项目状态并勾选下属交付任务实时联动进度条。
@@ -58,7 +58,7 @@
 开箱即用的商业化 SaaS 收款与权限控制体系：
 
 - **Stripe Checkout 与 Customer Portal**：通过 `/api/stripe/checkout` 发起 `Free` / `Pro`（\$19/月）/ `Agency`（\$49/月）订阅升级，并通过 `/api/stripe/portal` 跳转 Stripe 官方客户门户自助换卡、取消订阅与下载发票。
-- **签名校验与幂等 Webhook**：`/api/stripe/webhook` 使用原始请求体执行 `stripe-signature` 强验签，通过 `public.stripe_webhook_events` 主键账本实现严格幂等去重，并在服务端自动同步订阅状态与发票记录。
+- **签名校验、幂等与乱序重试 Webhook**：`/api/stripe/webhook` 使用原始请求体执行 `stripe-signature` 强验签，严格检查每一次数据库写入结果后再写入 `public.stripe_webhook_events` 幂等账本；遇数据库瞬时故障或乱序事件（如 `invoice.paid` 早于 `checkout.session.completed` 到达）返回 `500`/`503` 且不标记已处理，交由 Stripe 安全重试。
 - **防篡改配额隔离**：`subscriptions` 与 `billing_invoices` 在 PostgreSQL RLS 层对普通登录用户严格**只读（仅 `SELECT`）**，杜绝客户端越权自升级；套餐席位与资源上限在服务端强制校验。
 - **四级 RBAC 权限矩阵（`/team` & `/demo`）**：内置 `Owner` / `Admin` / `Member` / `Viewer` 权限体系与可视化对照表；在 [`/demo`](https://clientflow.chengxiaoming.dev/demo) 顶部可直接切换体验角色与套餐，零门槛验证只读拦截与配额升级引导。
 
@@ -80,7 +80,7 @@
 
 - **数据库级多租户隔离**：`profiles`、`clients`、`projects`、`tasks` 四张核心表全部启用 PostgreSQL 行级安全策略（RLS）及复合租户外键约束；即便由 AI 工作流代用户写入数据，也严格受当前租户 Session 与数据库 RLS 双重约束。
 - **服务端优先的安全边界**：所有受保护页面和 AI Server Actions 均通过服务端 `getUser()` 校验会话，默认 fail-closed；内置防开放重定向、防账号枚举与环境变量防密钥泄露校验。
-- **全链路自动化测试与 CI**：包含 44 个单元测试与组件测试文件（322 个用例全绿，覆盖 CRM、鉴权、RBAC 权限、Stripe Webhook 验签与幂等、动态 6 个月营收聚合、AI Structured Output、报价单 SOW 导出、BYOK/SSRF 防护、限流、暗黑主题与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
+- **全链路自动化测试与 CI**：包含 45 个单元测试与组件测试文件（336 个用例全绿，覆盖 CRM、鉴权、RBAC 权限、Stripe Webhook 验签/幂等/乱序重试、AI 原子立项事务与幂等重放、草稿待确认识别、可编辑报价单 SOW 导出、动态 6 个月营收聚合、AI Structured Output、BYOK/SSRF 防护、限流、暗黑主题与双语切换）、真实 PostgreSQL 17 RLS 权限隔离集成测试、Playwright 端到端测试，以及 4 任务并行的 GitHub Actions 流水线。
 
 ```mermaid
 flowchart LR
@@ -100,7 +100,7 @@ flowchart LR
 | AI 工程能力   | OpenAI 兼容 Structured Outputs（`json_schema` + `json_object` 自动回退）、BYOK + SSRF 防护、Zod 强校验、限流与沙盒降级 |
 | 样式与组件    | Tailwind CSS v4、shadcn/ui、Lucide Icons、深浅主题切换、`Cmd+K` 命令面板、EN/中文双语切换                              |
 | 数据库与鉴权  | PostgreSQL (Supabase)、`@supabase/ssr`、Row Level Security (RLS)                                                       |
-| 自动化测试    | Vitest（44 个测试套件 / 322 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                   |
+| 自动化测试    | Vitest（45 个测试套件 / 336 个单元测试）、PostgreSQL 17 RLS 集成测试、Playwright E2E                                   |
 | 工程质量与 CI | ESLint (Flat Config)、Prettier、TypeScript 严格类型检查、GitHub Actions                                                |
 
 ## 项目目录结构
@@ -112,9 +112,9 @@ clientflow/
 │   ├── components/           # 营收趋势图表、AI 立项工作台、Kanban 看板、RBAC、订阅计费与主题切换
 │   ├── lib/                  # Supabase 客户端、Zod 校验、动态营收聚合、AI/BYOK/SSRF、SOW 导出、Stripe
 │   └── types/                # 数据库与业务领域共享 TypeScript 类型
-├── supabase/migrations/      # PostgreSQL 表结构、RLS 策略、复合租户外键与 Stripe 幂等账本
+├── supabase/migrations/      # PostgreSQL 表结构、RLS 策略、AI 原子立项 RPC 与 Stripe 幂等账本
 ├── tests/
-│   ├── unit/                 # 44 个 Vitest 单元与组件测试套件（322 个通过用例）
+│   ├── unit/                 # 45 个 Vitest 单元与组件测试套件（336 个通过用例）
 │   ├── db/                   # 真实 PostgreSQL 17 RLS 与触发器集成测试
 │   └── e2e/                  # Playwright 端到端验收用例
 └── docs/                     # 架构与安全边界说明、界面演示截图

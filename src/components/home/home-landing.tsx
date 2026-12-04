@@ -21,9 +21,8 @@ import { LocaleToggle } from "@/components/i18n/locale-toggle";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PERSONAL_WEBSITE_URL, UPWORK_PROFILE_URL } from "@/lib/contact";
 import { cn } from "@/lib/utils";
-
-const UPWORK_PROFILE_URL = "https://www.upwork.com/freelancers/~01e79ad52fe73d607e";
 
 const HIGHLIGHT_META = [
   {
@@ -370,6 +369,15 @@ export function HomeLanding() {
                 {isZh ? "30 秒体验完整 Demo" : "Explore the 30-second live demo"}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
+              <a
+                href={PERSONAL_WEBSITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {isZh ? "用我的流程定制" : "Customize for My Workflow"}
+                <ExternalLink className="size-3.5" aria-hidden="true" />
+              </a>
               <a
                 href={UPWORK_PROFILE_URL}
                 target="_blank"

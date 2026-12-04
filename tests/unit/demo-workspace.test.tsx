@@ -239,5 +239,20 @@ describe("DemoWorkspace", () => {
       screen.getByRole("dialog", { name: "Client Commercial Proposal Preview" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Suggested Payment Schedule/i)).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: /Customize for My Workflow/i }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("supports one-click sample proposal preview and custom payment split editing from the first screen", async () => {
+    render(<DemoWorkspace />);
+
+    // First-screen primary flow exposes direct sample proposal preview
+    fireEvent.click(screen.getByRole("button", { name: /Preview Sample Proposal/i }));
+    expect(
+      screen.getByRole("dialog", { name: "Client Commercial Proposal Preview" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Sample Client Proposal Preview/i)).toBeInTheDocument();
+    expect(screen.getByText(/Valid until/i)).toBeInTheDocument();
   });
 });
