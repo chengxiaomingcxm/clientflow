@@ -229,5 +229,5 @@ ClientFlow serves as a production-ready foundation that can be rapidly adapted f
 
 Available for freelance & custom development (AI workflows, SaaS MVPs, and internal business tools).
 
-- **Portfolio**: [www.chengxiaoming.dev](https://www.chengxiaoming.dev)
-- **Upwork**: [Hire me on Upwork](https://www.upwork.com/freelancers/~01e79ad52fe73d607e)
+- **Email**: [contact@chengxiaoming.dev](mailto:contact@chengxiaoming.dev)
+- **Website**: [www.chengxiaoming.dev](https://www.chengxiaoming.dev)

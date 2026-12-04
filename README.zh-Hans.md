@@ -179,5 +179,5 @@ ClientFlow 可直接作为生产级底座，用于快速定制交付：
 
 承接企业 AI 工作流、SaaS MVP 及内部管理系统定制开发：
 
-- **个人站**：[www.chengxiaoming.dev](https://www.chengxiaoming.dev)
-- **Upwork**：[在 Upwork 上联系我](https://www.upwork.com/freelancers/~01e79ad52fe73d607e)
+- **邮箱**：[contact@chengxiaoming.dev](mailto:contact@chengxiaoming.dev)
+- **网站**：[www.chengxiaoming.dev](https://www.chengxiaoming.dev)
