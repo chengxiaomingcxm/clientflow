@@ -7,18 +7,16 @@ import { ProjectList } from "@/components/projects/project-list";
 import { buttonVariants } from "@/components/ui/button";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 import { listProjects } from "@/lib/projects/queries";
-import {
-  PROJECT_STATUSES,
-  PROJECT_STATUS_LABELS,
-  isProjectStatus,
-} from "@/lib/validation/projects";
+import { PROJECT_STATUSES, isProjectStatus } from "@/lib/validation/projects";
 import { cn } from "@/lib/utils";
 import type { ProjectStatus } from "@/types/database";
 
-export const metadata: Metadata = {
-  title: "Projects | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.projects.metaTitle };
+}
 
 /**
  * 项目列表页（Phase 3）。
@@ -48,24 +46,28 @@ async function ProjectsView({
   user: AuthenticatedUser;
   activeStatus?: ProjectStatus;
 }) {
-  const result = await listProjects(user.id, { status: activeStatus });
+  const [result, { messages }] = await Promise.all([
+    listProjects(user.id, { status: activeStatus }),
+    getServerLocale(),
+  ]);
 
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
-          <p className="text-muted-foreground">
-            Client engagements, timelines, status and agreed project value.
-          </p>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.projects.title}</h1>
+          <p className="text-muted-foreground">{messages.projects.subtitle}</p>
         </div>
 
         <Link href="/projects/new" className={cn(buttonVariants())}>
-          New project
+          {messages.projects.newProject}
         </Link>
       </header>
 
-      <nav aria-label="Filter projects by status" className="flex flex-wrap items-center gap-2">
+      <nav
+        aria-label={messages.projects.statusFilterAria}
+        className="flex flex-wrap items-center gap-2"
+      >
         <Link
           href="/projects"
           aria-current={activeStatus === undefined ? "page" : undefined}
@@ -76,7 +78,7 @@ async function ProjectsView({
             }),
           )}
         >
-          All
+          {messages.common.all}
         </Link>
         {PROJECT_STATUSES.map((status) => (
           <Link
@@ -90,7 +92,7 @@ async function ProjectsView({
               }),
             )}
           >
-            {PROJECT_STATUS_LABELS[status]}
+            {messages.projectStatus[status]}
           </Link>
         ))}
       </nav>
@@ -99,7 +101,7 @@ async function ProjectsView({
         <ProjectList projects={result.projects} activeStatus={activeStatus} />
       ) : (
         <AuthNotice
-          title="Projects are unavailable"
+          title={messages.projects.unavailableTitle}
           message={result.failure.message}
           variant="destructive"
         />

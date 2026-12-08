@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { FormAlert } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { deleteClientAction } from "@/lib/clients/actions";
 import { INITIAL_CLIENT_FORM_STATE } from "@/lib/clients/form-state";
@@ -31,6 +32,7 @@ export function DeleteClientForm({
     INITIAL_CLIENT_FORM_STATE,
   );
   const [isConfirming, setIsConfirming] = useState(false);
+  const { messages } = useLocale();
 
   return (
     <form action={formAction} className="space-y-3">
@@ -41,13 +43,16 @@ export function DeleteClientForm({
       {isConfirming ? (
         <div className="space-y-3 rounded-lg border border-destructive/40 p-4">
           <p className="text-sm">
-            Delete <span className="font-medium">{clientName}</span>? This removes the client and
-            cannot be undone.
+            {messages.clients.deleteConfirmPrefix}
+            <span className="font-medium">{clientName}</span>
+            {messages.clients.deleteConfirmSuffix}
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="destructive" disabled={isPending}>
-              {isPending ? "Deleting…" : `Yes, delete ${clientName}`}
+              {isPending
+                ? messages.common.deleting
+                : `${messages.clients.deleteYesPrefix}${clientName}`}
             </Button>
 
             <Button
@@ -56,13 +61,13 @@ export function DeleteClientForm({
               disabled={isPending}
               onClick={() => setIsConfirming(false)}
             >
-              Cancel
+              {messages.common.cancel}
             </Button>
           </div>
         </div>
       ) : (
         <Button type="button" variant="destructive" onClick={() => setIsConfirming(true)}>
-          Delete client
+          {messages.clients.deleteBtn}
         </Button>
       )}
     </form>

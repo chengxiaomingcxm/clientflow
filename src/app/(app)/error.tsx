@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -16,23 +17,23 @@ export default function AppError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { messages } = useLocale();
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1>Something went wrong</h1>
+          <h1>{messages.errors.title}</h1>
         </CardTitle>
-        <CardDescription>
-          An unexpected error interrupted this page. Your saved data is safe.
-        </CardDescription>
+        <CardDescription>{messages.errors.description}</CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-wrap items-center gap-3">
         <Button type="button" onClick={reset}>
-          Try again
+          {messages.errors.tryAgain}
         </Button>
         <Link href="/dashboard" className={cn(buttonVariants({ variant: "outline" }))}>
-          Back to dashboard
+          {messages.errors.backToDashboard}
         </Link>
       </CardContent>
     </Card>

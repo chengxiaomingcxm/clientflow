@@ -10,10 +10,12 @@ import { getCurrentUser } from "@/lib/auth/user";
 import { updateClientAction } from "@/lib/clients/actions";
 import { clientFormValuesFromClient } from "@/lib/clients/form-state";
 import { getClientById } from "@/lib/clients/queries";
+import { getServerLocale } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Edit client | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.clients.editMetaTitle };
+}
 
 /**
  * Edit-client page (Phase 2).
@@ -26,7 +28,7 @@ export const metadata: Metadata = {
 export default async function EditClientPage(props: PageProps<"/clients/[clientId]/edit">) {
   const { clientId } = await props.params;
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   if (current.status !== "authenticated") {
     redirect(buildLoginPath(`/clients/${clientId}/edit`));
@@ -41,9 +43,9 @@ export default async function EditClientPage(props: PageProps<"/clients/[clientI
 
     return (
       <div className="space-y-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Edit client</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.clients.editTitle}</h1>
         <AuthNotice
-          title="This client is unavailable"
+          title={messages.clients.singleUnavailableTitle}
           message={result.failure.message}
           variant="destructive"
         />
@@ -60,12 +62,11 @@ export default async function EditClientPage(props: PageProps<"/clients/[clientI
           href={`/clients/${client.id}`}
           className="text-sm text-muted-foreground hover:text-foreground"
         >
-          {/* Decorative, so it stays out of the link's accessible name. */}
-          <span aria-hidden="true">←</span> Back to client
+          <span aria-hidden="true">←</span> {messages.clients.backToClient}
         </Link>
 
         <header className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Edit client</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.clients.editTitle}</h1>
           <p className="text-muted-foreground">{client.name}</p>
         </header>
       </div>
@@ -73,9 +74,9 @@ export default async function EditClientPage(props: PageProps<"/clients/[clientI
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Client details</h2>
+            <h2>{messages.clients.detailsCardTitle}</h2>
           </CardTitle>
-          <CardDescription>Only the name is required.</CardDescription>
+          <CardDescription>{messages.clients.detailsCardDesc}</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -83,8 +84,8 @@ export default async function EditClientPage(props: PageProps<"/clients/[clientI
             action={updateClientAction}
             clientId={client.id}
             initialValues={clientFormValuesFromClient(client)}
-            submitLabel="Save changes"
-            pendingLabel="Saving…"
+            submitLabel={messages.clients.editSubmit}
+            pendingLabel={messages.common.saving}
             cancelHref={`/clients/${client.id}`}
           />
         </CardContent>

@@ -8,19 +8,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
 import { listClients } from "@/lib/clients/queries";
+import { getServerLocale } from "@/lib/i18n/server";
 import { updateProjectAction } from "@/lib/projects/actions";
 import { projectFormValuesFromProject } from "@/lib/projects/form-state";
 import { getProjectById } from "@/lib/projects/queries";
 
-export const metadata: Metadata = {
-  title: "Edit project | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.projects.editMetaTitle };
+}
 
 /** 编辑项目页（Phase 3）。 */
 export default async function EditProjectPage(props: PageProps<"/projects/[projectId]/edit">) {
   const { projectId } = await props.params;
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   if (current.status !== "authenticated") {
     redirect(buildLoginPath(`/projects/${projectId}/edit`));
@@ -38,9 +40,9 @@ export default async function EditProjectPage(props: PageProps<"/projects/[proje
 
     return (
       <div className="space-y-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Edit project</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.projects.editProject}</h1>
         <AuthNotice
-          title="This project is unavailable"
+          title={messages.projects.singleUnavailableTitle}
           message={projectResult.failure.message}
           variant="destructive"
         />
@@ -51,9 +53,9 @@ export default async function EditProjectPage(props: PageProps<"/projects/[proje
   if (!clientsResult.ok) {
     return (
       <div className="space-y-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Edit project</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.projects.editProject}</h1>
         <AuthNotice
-          title="Clients are unavailable"
+          title={messages.projects.clientsUnavailableTitle}
           message={clientsResult.failure.message}
           variant="destructive"
         />
@@ -70,23 +72,25 @@ export default async function EditProjectPage(props: PageProps<"/projects/[proje
           href={`/projects/${project.id}`}
           className="text-sm text-muted-foreground hover:text-foreground"
         >
-          <span aria-hidden="true">←</span> Back to {project.name}
+          <span aria-hidden="true">←</span> {messages.projects.backToPrefix}
+          {project.name}
         </Link>
 
         <header className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Edit {project.name}</h1>
-          <p className="text-muted-foreground">
-            Update the project status, client, timeline, value or description.
-          </p>
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {messages.projects.editTitlePrefix}
+            {project.name}
+          </h1>
+          <p className="text-muted-foreground">{messages.projects.editSubtitle}</p>
         </header>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Project details</h2>
+            <h2>{messages.projects.detailsCardTitle}</h2>
           </CardTitle>
-          <CardDescription>Changes are saved to your account immediately.</CardDescription>
+          <CardDescription>{messages.projects.detailsCardDescEdit}</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -95,8 +99,8 @@ export default async function EditProjectPage(props: PageProps<"/projects/[proje
             clients={clientsResult.clients}
             projectId={project.id}
             initialValues={projectFormValuesFromProject(project)}
-            submitLabel="Save changes"
-            pendingLabel="Saving…"
+            submitLabel={messages.projects.editSubmit}
+            pendingLabel={messages.common.saving}
             cancelHref={`/projects/${project.id}`}
           />
         </CardContent>

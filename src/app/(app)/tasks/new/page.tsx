@@ -8,15 +8,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 import { listProjects } from "@/lib/projects/queries";
 import { createTaskAction } from "@/lib/tasks/actions";
 import { EMPTY_TASK_FORM_VALUES } from "@/lib/tasks/form-state";
 import { isProjectId } from "@/lib/validation/projects";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "New task | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.tasks.newMetaTitle };
+}
 
 /** 新建任务页（Phase 4），支持 `?projectId=` 预选所属项目。 */
 export default async function NewTaskPage(props: PageProps<"/tasks/new">) {
@@ -25,7 +27,7 @@ export default async function NewTaskPage(props: PageProps<"/tasks/new">) {
     ? searchParams.projectId[0]
     : searchParams.projectId;
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   if (current.status !== "authenticated") {
     redirect(buildLoginPath("/tasks/new"));
@@ -38,12 +40,12 @@ export default async function NewTaskPage(props: PageProps<"/tasks/new">) {
       <div className="space-y-8">
         <div className="space-y-4">
           <Link href="/tasks" className="text-sm text-muted-foreground hover:text-foreground">
-            <span aria-hidden="true">←</span> Back to tasks
+            <span aria-hidden="true">←</span> {messages.tasks.backToTasks}
           </Link>
-          <h1 className="text-3xl font-semibold tracking-tight">New task</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.tasks.newTitle}</h1>
         </div>
         <AuthNotice
-          title="Projects are unavailable"
+          title={messages.tasks.projectsUnavailableTitle}
           message={projectsResult.failure.message}
           variant="destructive"
         />
@@ -67,14 +69,12 @@ export default async function NewTaskPage(props: PageProps<"/tasks/new">) {
           className="text-sm text-muted-foreground hover:text-foreground"
         >
           <span aria-hidden="true">←</span>{" "}
-          {preselectedProjectId ? "Back to project" : "Back to tasks"}
+          {preselectedProjectId ? messages.tasks.backToProject : messages.tasks.backToTasks}
         </Link>
 
         <header className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">New task</h1>
-          <p className="text-muted-foreground">
-            Add a task to one of your projects to track completion progress.
-          </p>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.tasks.newTitle}</h1>
+          <p className="text-muted-foreground">{messages.tasks.newSubtitle}</p>
         </header>
       </div>
 
@@ -82,16 +82,14 @@ export default async function NewTaskPage(props: PageProps<"/tasks/new">) {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Add a project first</h2>
+              <h2>{messages.tasks.addProjectFirstTitle}</h2>
             </CardTitle>
-            <CardDescription>
-              Every task belongs to a project. Create a project first, then add tasks to it.
-            </CardDescription>
+            <CardDescription>{messages.tasks.addProjectFirstDesc}</CardDescription>
           </CardHeader>
 
           <CardContent>
             <Link href="/projects/new" className={cn(buttonVariants())}>
-              Add your first project
+              {messages.tasks.addFirstProjectBtn}
             </Link>
           </CardContent>
         </Card>
@@ -99,12 +97,9 @@ export default async function NewTaskPage(props: PageProps<"/tasks/new">) {
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Task details</h2>
+              <h2>{messages.tasks.detailsCardTitle}</h2>
             </CardTitle>
-            <CardDescription>
-              Title, project, status and priority are required. Due date and description are
-              optional.
-            </CardDescription>
+            <CardDescription>{messages.tasks.detailsCardDescNew}</CardDescription>
           </CardHeader>
 
           <CardContent>
@@ -115,8 +110,8 @@ export default async function NewTaskPage(props: PageProps<"/tasks/new">) {
                 ...EMPTY_TASK_FORM_VALUES,
                 projectId: preselectedProjectId,
               }}
-              submitLabel="Create task"
-              pendingLabel="Creating…"
+              submitLabel={messages.tasks.createSubmit}
+              pendingLabel={messages.common.creating}
               cancelHref={preselectedProjectId ? `/projects/${preselectedProjectId}` : "/tasks"}
             />
           </CardContent>

@@ -1,5 +1,9 @@
 import Link from "next/link";
 
+import { LocaleToggle } from "@/components/i18n/locale-toggle";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { getServerLocale } from "@/lib/i18n/server";
+
 /**
  * Public shell for the authentication pages.
  *
@@ -7,21 +11,30 @@ import Link from "next/link";
  * themselves whether the current visitor may see them (a signed-in user is sent
  * to the application instead).
  */
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="flex flex-1 items-center justify-center px-6 py-16">
-      <div className="w-full max-w-md space-y-8">
-        <header className="space-y-2 text-center">
-          <Link href="/" className="text-2xl font-semibold tracking-tight">
-            ClientFlow
-          </Link>
-          <p className="text-sm text-muted-foreground">
-            Lightweight CRM and project management for freelancers and small agencies
-          </p>
-        </header>
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const { messages } = await getServerLocale();
 
-        {children}
+  return (
+    <div className="relative flex flex-1 flex-col">
+      <div className="flex justify-end px-6 pt-4">
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <LocaleToggle />
+        </div>
       </div>
-    </main>
+
+      <main className="flex flex-1 items-center justify-center px-6 py-12">
+        <div className="w-full max-w-md space-y-8">
+          <header className="space-y-2 text-center">
+            <Link href="/" className="text-2xl font-semibold tracking-tight">
+              ClientFlow
+            </Link>
+            <p className="text-sm text-muted-foreground">{messages.auth.layoutSubtitle}</p>
+          </header>
+
+          {children}
+        </div>
+      </main>
+    </div>
   );
 }

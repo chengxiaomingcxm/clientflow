@@ -1,3 +1,6 @@
+"use client";
+
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/lib/auth/actions";
 
@@ -9,10 +12,12 @@ import { signOutAction } from "@/lib/auth/actions";
  * without their intent.
  */
 export function SignOutButton() {
+  const { messages } = useLocale();
+
   return (
     <form action={signOutAction}>
       <Button type="submit" variant="outline" size="sm">
-        Sign out
+        {messages.common.signOut}
       </Button>
     </form>
   );

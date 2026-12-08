@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 
 import { FieldError, FormAlert, fieldErrorId } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +24,7 @@ export function ProfileForm({ initialFullName }: { initialFullName: string }) {
   };
 
   const [state, formAction, isPending] = useActionState(updateProfileAction, initialState);
+  const { messages } = useLocale();
 
   const fullNameError = state.fieldErrors.fullName;
   const fullNameDescribedBy = fullNameError ? fieldErrorId("fullName") : undefined;
@@ -32,7 +34,7 @@ export function ProfileForm({ initialFullName }: { initialFullName: string }) {
       <FormAlert state={state} />
 
       <div className="space-y-2">
-        <Label htmlFor="fullName">Display name</Label>
+        <Label htmlFor="fullName">{messages.settings.displayNameLabel}</Label>
         <Input
           // Remounts when the saved value changes so the field always shows the
           // current name, even though it is uncontrolled.
@@ -50,7 +52,7 @@ export function ProfileForm({ initialFullName }: { initialFullName: string }) {
       </div>
 
       <Button type="submit" disabled={isPending}>
-        {isPending ? "Saving…" : "Save changes"}
+        {isPending ? messages.common.saving : messages.common.saveChanges}
       </Button>
     </form>
   );

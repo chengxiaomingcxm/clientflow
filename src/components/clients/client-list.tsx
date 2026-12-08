@@ -1,16 +1,11 @@
+"use client";
+
 import Link from "next/link";
 
+import { useLocale } from "@/components/i18n/locale-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-
-/**
- * The client list and its empty state.
- *
- * Both are plain presentational components with no data access and no client-side
- * JavaScript, so they render in the Server Component page and can also be
- * exercised directly in unit tests.
- */
 
 /**
  * The columns the list renders.
@@ -28,12 +23,14 @@ export type ClientListItem = {
 };
 
 export function ClientList({ clients }: { clients: ClientListItem[] }) {
+  const { messages } = useLocale();
+
   if (clients.length === 0) {
     return <EmptyClients />;
   }
 
   return (
-    <ul aria-label="Clients" className="space-y-3">
+    <ul aria-label={messages.clients.listAriaLabel} className="space-y-3">
       {clients.map((client) => (
         <li key={client.id}>
           <ClientRow client={client} />
@@ -44,8 +41,6 @@ export function ClientList({ clients }: { clients: ClientListItem[] }) {
 }
 
 function ClientRow({ client }: { client: ClientListItem }) {
-  // Only the details that were actually given, joined into one line, so a client
-  // with no contact information is not rendered as a row of separators.
   const details = [client.company, client.email, client.phone].filter(
     (value): value is string => typeof value === "string" && value.length > 0,
   );
@@ -72,21 +67,20 @@ function ClientRow({ client }: { client: ClientListItem }) {
 
 /** Shown when the signed-in user has no clients yet. */
 export function EmptyClients() {
+  const { messages } = useLocale();
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>No clients yet</h2>
+          <h2>{messages.clients.emptyTitle}</h2>
         </CardTitle>
-        <CardDescription>
-          Add the people and companies you work with. Projects and tasks can be attached to a client
-          later.
-        </CardDescription>
+        <CardDescription>{messages.clients.emptyDesc}</CardDescription>
       </CardHeader>
 
       <CardContent>
         <Link href="/clients/new" className={cn(buttonVariants())}>
-          Add your first client
+          {messages.clients.emptyCta}
         </Link>
       </CardContent>
     </Card>

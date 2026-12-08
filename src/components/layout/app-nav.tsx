@@ -41,7 +41,7 @@ export function AppNav({ variant = "sidebar" }: { variant?: "sidebar" | "mobile"
     const allItems = [...WORKSPACE_ITEMS, ...ORGANIZATION_ITEMS];
 
     return (
-      <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
+      <nav aria-label={messages.common.mainNavLabel} className="flex flex-wrap items-center gap-1">
         {allItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = item.icon;
@@ -68,7 +68,7 @@ export function AppNav({ variant = "sidebar" }: { variant?: "sidebar" | "mobile"
   }
 
   return (
-    <nav aria-label="Main" className="space-y-6">
+    <nav aria-label={messages.common.mainNavLabel} className="space-y-6">
       <div className="space-y-1">
         <p className="px-2.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
           {messages.nav.workspaceGroup}

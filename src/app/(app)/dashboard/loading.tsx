@@ -1,7 +1,11 @@
+import { getServerLocale } from "@/lib/i18n/server";
+
 /** 仪表盘加载骨架屏（Phase 5）。 */
-export default function DashboardLoading() {
+export default async function DashboardLoading() {
+  const { messages } = await getServerLocale();
+
   return (
-    <div aria-busy="true" aria-label="Loading dashboard" className="space-y-8">
+    <div aria-busy="true" aria-label={messages.dashboard.loadingLabel} className="space-y-8">
       <div className="space-y-2">
         <div className="h-9 w-40 animate-pulse rounded-md bg-muted" />
         <div className="h-5 w-80 max-w-full animate-pulse rounded-md bg-muted" />

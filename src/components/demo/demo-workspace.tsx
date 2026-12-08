@@ -284,13 +284,14 @@ export function DemoWorkspace() {
     setDemoPlan(targetPlan);
     setTourProgress((prev) => ({ ...prev, triedPlanLimit: true }));
     const target = getPlanDefinition(targetPlan);
+    const localizedPlan = messages.plans[targetPlan];
 
     if (targetPlan !== "free") {
       setInvoices((prev) => [
         {
           id: `in_demo_${prev.length + 1}`,
           date: DEMO_TODAY,
-          planLabel: `${target.name} Plan (Monthly · Simulated Checkout)`,
+          planLabel: `${localizedPlan.name}${messages.demo.simulatedPlanSuffix}`,
           amountCents: target.monthlyPriceUsd * 100,
           status: "paid",
         },
@@ -300,7 +301,7 @@ export function DemoWorkspace() {
 
     setBillingNotice(
       locale === "zh"
-        ? `已将演示工作空间切换至 ${target.name} 套餐（$${target.monthlyPriceUsd}/月），并生成模拟 Stripe 发票记录。`
+        ? `已将演示工作空间切换至 ${localizedPlan.name}（$${target.monthlyPriceUsd}/月），并生成模拟 Stripe 发票记录。`
         : `Switched demo workspace to ${target.name} ($${target.monthlyPriceUsd}/mo) and simulated a synced Stripe invoice.`,
     );
   }
@@ -334,7 +335,7 @@ export function DemoWorkspace() {
     setInviteName("");
     setTeamNotice(
       locale === "zh"
-        ? `已邀请 ${added.email}（角色：${TEAM_ROLE_LABELS[added.role]}）。`
+        ? `已邀请 ${added.email}（角色：${messages.teamRole[added.role]}）。`
         : `Invited ${added.email} as ${TEAM_ROLE_LABELS[added.role]}.`,
     );
   }
@@ -369,7 +370,7 @@ export function DemoWorkspace() {
     if (!response.ok || !data.ok) {
       return {
         ok: false,
-        message: !data.ok && data.message ? data.message : "Could not analyze this brief.",
+        message: !data.ok && data.message ? data.message : messages.demo.analyzeErrorFallback,
       };
     }
 
@@ -483,14 +484,14 @@ export function DemoWorkspace() {
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>{locale === "zh" ? "体验角色:" : "Viewing as:"}</span>
               <select
-                aria-label="Demo role switcher"
+                aria-label={messages.demo.roleSwitcherAria}
                 value={demoRole}
                 onChange={(e) => handleRoleChange(e.target.value as TeamRole)}
                 className={COMPACT_SELECT_CLASS}
               >
                 {TEAM_ROLES.map((role) => (
                   <option key={role} value={role}>
-                    {TEAM_ROLE_LABELS[role]}
+                    {messages.teamRole[role]}
                   </option>
                 ))}
               </select>
@@ -499,14 +500,15 @@ export function DemoWorkspace() {
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span>{locale === "zh" ? "当前套餐:" : "Plan:"}</span>
               <select
-                aria-label="Demo plan switcher"
+                aria-label={messages.demo.planSwitcherAria}
                 value={demoPlan}
                 onChange={(e) => handlePlanDropdownChange(e.target.value as SubscriptionPlan)}
                 className={COMPACT_SELECT_CLASS}
               >
                 {SUBSCRIPTION_PLANS.map((plan) => (
                   <option key={plan.id} value={plan.id}>
-                    {plan.name} (${plan.monthlyPriceUsd}/mo)
+                    {messages.plans[plan.id].name} (${plan.monthlyPriceUsd}
+                    {messages.common.perMonthShort})
                   </option>
                 ))}
               </select>
@@ -543,7 +545,7 @@ export function DemoWorkspace() {
               </Link>
             </div>
 
-            <nav aria-label="Demo sections" className="space-y-6">
+            <nav aria-label={messages.demo.sectionsAria} className="space-y-6">
               <div className="space-y-1">
                 <p className="px-2.5 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   {messages.nav.workspaceGroup}
@@ -601,7 +603,9 @@ export function DemoWorkspace() {
           <div className="space-y-3 border-t pt-4">
             <div className="flex items-center justify-between px-2.5 text-xs">
               <RoleBadge role={demoRole} />
-              <span className="font-medium text-muted-foreground">{planDef.name}</span>
+              <span className="font-medium text-muted-foreground">
+                {messages.plans[demoPlan].name}
+              </span>
             </div>
             <a
               href={PERSONAL_WEBSITE_URL}
@@ -639,9 +643,9 @@ export function DemoWorkspace() {
             </div>
 
             <label className="block">
-              <span className="sr-only">Section</span>
+              <span className="sr-only">{messages.demo.sectionSrLabel}</span>
               <select
-                aria-label="Demo section mobile"
+                aria-label={messages.demo.mobileSectionAria}
                 value={activeTab}
                 onChange={(e) => setActiveTab(e.target.value as DemoTab)}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm font-medium shadow-xs"
@@ -820,7 +824,7 @@ export function DemoWorkspace() {
               />
 
               <section
-                aria-label="Key metrics"
+                aria-label={messages.demo.keyMetricsAria}
                 className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
               >
                 <MetricCard
@@ -1294,7 +1298,7 @@ export function DemoWorkspace() {
                     </CardContent>
                   </Card>
                 ) : (
-                  <ul aria-label="Demo tasks" className="space-y-3">
+                  <ul aria-label={messages.demo.demoTasksAria} className="space-y-3">
                     {filteredTasks.map((task) => (
                       <li key={task.id}>
                         <Card size="sm">
@@ -1322,7 +1326,7 @@ export function DemoWorkspace() {
                               variant="outline"
                               size="sm"
                               disabled={!canWriteTasks}
-                              title={!canWriteTasks ? "Viewer role is read-only" : undefined}
+                              title={!canWriteTasks ? messages.demo.viewerReadOnlyTitle : undefined}
                               onClick={() => toggleTaskDone(task.id)}
                             >
                               {task.status === "done"
@@ -1465,29 +1469,33 @@ export function DemoWorkspace() {
                   </CardTitle>
                   <CardDescription>
                     {planDef.limits.maxTeamMembers === null
-                      ? `${planDef.name} · ${teamMembers.length} seats (Unlimited)`
-                      : `${planDef.name} · ${teamMembers.length} of ${planDef.limits.maxTeamMembers} seats used`}
+                      ? `${messages.plans[demoPlan].name} · ${teamMembers.length}${messages.demo.seatsUnlimitedSuffix}`
+                      : `${messages.plans[demoPlan].name} · ${teamMembers.length}${messages.demo.seatsUsedMiddle}${planDef.limits.maxTeamMembers}${messages.demo.seatsUsedSuffix}`}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {!canManageTeam ? (
                     <p className="text-sm text-muted-foreground">
                       {locale === "zh"
-                        ? `当前体验角色为 ${TEAM_ROLE_LABELS[demoRole]}，仅 Owner 或 Admin 可邀请成员和修改角色。`
+                        ? `当前体验角色为 ${messages.teamRole[demoRole]}，仅所有者或管理员可邀请成员和修改角色。`
                         : `Viewing as ${TEAM_ROLE_LABELS[demoRole]}. Only Owner or Admin can invite members and change roles.`}
                     </p>
                   ) : !seatLimit.allowed ? (
                     <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-dashed p-4">
-                      <p className="text-sm text-muted-foreground">{seatLimit.message}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {locale === "zh" ? messages.team.seatLimitFallback : seatLimit.message}
+                      </p>
                       <Button type="button" size="sm" onClick={() => setActiveTab("billing")}>
-                        {locale === "zh" ? "升级套餐" : "Upgrade plan"}
+                        {messages.team.upgradePlanBtn}
                       </Button>
                     </div>
                   ) : (
                     <form onSubmit={handleDemoInvite} className="space-y-4">
                       <div className="grid gap-4 sm:grid-cols-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="demo-invite-email">Email</Label>
+                          <Label htmlFor="demo-invite-email">
+                            {messages.demo.inviteEmailLabel}
+                          </Label>
                           <Input
                             id="demo-invite-email"
                             type="email"
@@ -1498,17 +1506,17 @@ export function DemoWorkspace() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="demo-invite-name">Name</Label>
+                          <Label htmlFor="demo-invite-name">{messages.demo.inviteNameLabel}</Label>
                           <Input
                             id="demo-invite-name"
                             type="text"
-                            placeholder="Sam Patel"
+                            placeholder={messages.team.namePlaceholder}
                             value={inviteName}
                             onChange={(e) => setInviteName(e.target.value)}
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="demo-invite-role">Role</Label>
+                          <Label htmlFor="demo-invite-role">{messages.demo.inviteRoleLabel}</Label>
                           <select
                             id="demo-invite-role"
                             value={inviteRole}
@@ -1519,7 +1527,7 @@ export function DemoWorkspace() {
                           >
                             {ASSIGNABLE_ROLES.map((role) => (
                               <option key={role} value={role}>
-                                {TEAM_ROLE_LABELS[role]}
+                                {messages.teamRole[role]}
                               </option>
                             ))}
                           </select>
@@ -1533,7 +1541,7 @@ export function DemoWorkspace() {
                 </CardContent>
               </Card>
 
-              <ul aria-label="Demo team members" className="space-y-3">
+              <ul aria-label={messages.demo.demoTeamMembersAria} className="space-y-3">
                 {teamMembers.map((member) => (
                   <li key={member.id}>
                     <Card size="sm">
@@ -1544,7 +1552,7 @@ export function DemoWorkspace() {
                             <RoleBadge role={member.role} />
                             {member.status === "invited" ? (
                               <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                                Pending invite
+                                {messages.team.pendingInviteBadge}
                               </span>
                             ) : null}
                           </div>
@@ -1552,11 +1560,13 @@ export function DemoWorkspace() {
                         </div>
 
                         {member.role === "owner" ? (
-                          <span className="text-xs text-muted-foreground">Workspace owner</span>
+                          <span className="text-xs text-muted-foreground">
+                            {messages.team.workspaceOwnerLabel}
+                          </span>
                         ) : (
                           <div className="flex flex-wrap items-center gap-2">
                             <select
-                              aria-label={`Role for ${member.email}`}
+                              aria-label={`${messages.team.roleForPrefix}${member.email}`}
                               value={member.role}
                               disabled={!canManageTeam}
                               onChange={(e) =>
@@ -1569,7 +1579,7 @@ export function DemoWorkspace() {
                             >
                               {ASSIGNABLE_ROLES.map((role) => (
                                 <option key={role} value={role}>
-                                  {TEAM_ROLE_LABELS[role]}
+                                  {messages.teamRole[role]}
                                 </option>
                               ))}
                             </select>
@@ -1581,7 +1591,7 @@ export function DemoWorkspace() {
                               className="text-destructive"
                               onClick={() => handleDemoRemoveMember(member.id)}
                             >
-                              Remove
+                              {messages.team.removeBtn}
                             </Button>
                           </div>
                         )}
@@ -1625,7 +1635,7 @@ export function DemoWorkspace() {
                   </AlertTitle>
                   <AlertDescription>
                     {locale === "zh"
-                      ? `当前体验角色为 ${TEAM_ROLE_LABELS[demoRole]}，升级套餐按钮已按 RBAC 规则禁用。`
+                      ? `当前体验角色为 ${messages.teamRole[demoRole]}，升级套餐按钮已按 RBAC 规则禁用。`
                       : `Viewing as ${TEAM_ROLE_LABELS[demoRole]}. Only the Workspace Owner can change plans or access Stripe billing.`}
                   </AlertDescription>
                 </Alert>
@@ -1636,32 +1646,40 @@ export function DemoWorkspace() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <CardTitle>
-                        <h2>Current plan: {planDef.name}</h2>
+                        <h2>
+                          {messages.billing.currentPlanPrefix}
+                          {messages.plans[demoPlan].name}
+                        </h2>
                       </CardTitle>
-                      <CardDescription>
-                        Status: Active · Next billing cycle 2026-12-01
-                      </CardDescription>
+                      <CardDescription>{messages.demo.statusActiveCycle}</CardDescription>
                     </div>
                     <span className="text-xl font-semibold tabular-nums">
-                      ${planDef.monthlyPriceUsd}/mo
+                      ${planDef.monthlyPriceUsd}
+                      {messages.common.perMonthShort}
                     </span>
                   </div>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-3">
                   <DemoUsageMeter
-                    label="Clients"
+                    label={messages.billing.clientsMeter}
                     used={clients.length}
                     limit={planDef.limits.maxClients}
+                    unlimitedLabel={messages.common.unlimited}
+                    noCapLabel={messages.common.noPlanCap}
                   />
                   <DemoUsageMeter
-                    label="Projects"
+                    label={messages.billing.projectsMeter}
                     used={projects.length}
                     limit={planDef.limits.maxProjects}
+                    unlimitedLabel={messages.common.unlimited}
+                    noCapLabel={messages.common.noPlanCap}
                   />
                   <DemoUsageMeter
-                    label="Team seats"
+                    label={messages.billing.seatsMeter}
                     used={teamMembers.length}
                     limit={planDef.limits.maxTeamMembers}
+                    unlimitedLabel={messages.common.unlimited}
+                    noCapLabel={messages.common.noPlanCap}
                   />
                 </CardContent>
               </Card>
@@ -1669,6 +1687,7 @@ export function DemoWorkspace() {
               <div className="grid gap-4 md:grid-cols-3">
                 {SUBSCRIPTION_PLANS.map((plan) => {
                   const isCurrent = plan.id === demoPlan;
+                  const localizedPlan = messages.plans[plan.id];
                   return (
                     <Card
                       key={plan.id}
@@ -1677,11 +1696,11 @@ export function DemoWorkspace() {
                       <CardHeader>
                         <div className="flex items-center justify-between gap-2">
                           <CardTitle>
-                            <h3>{plan.name}</h3>
+                            <h3>{localizedPlan.name}</h3>
                           </CardTitle>
                           {isCurrent ? (
                             <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
-                              Current plan
+                              {messages.demo.currentPlanBadge}
                             </span>
                           ) : null}
                         </div>
@@ -1689,13 +1708,16 @@ export function DemoWorkspace() {
                           <span className="text-3xl font-semibold tabular-nums">
                             ${plan.monthlyPriceUsd}
                           </span>
-                          <span className="text-sm text-muted-foreground"> / month</span>
+                          <span className="text-sm text-muted-foreground">
+                            {" "}
+                            {messages.common.perMonthLong}
+                          </span>
                         </div>
-                        <CardDescription>{plan.tagline}</CardDescription>
+                        <CardDescription>{localizedPlan.tagline}</CardDescription>
                       </CardHeader>
                       <CardContent className="flex flex-1 flex-col justify-between gap-6">
                         <ul className="space-y-2 text-sm text-muted-foreground">
-                          {plan.features.map((feature) => (
+                          {localizedPlan.features.map((feature) => (
                             <li key={feature} className="flex gap-2">
                               <span aria-hidden="true">•</span>
                               <span>{feature}</span>
@@ -1708,7 +1730,9 @@ export function DemoWorkspace() {
                           disabled={isCurrent || !canManageBilling}
                           onClick={() => handleDemoPlanSwitch(plan.id)}
                         >
-                          {isCurrent ? `Active on ${plan.name}` : `Switch to ${plan.name}`}
+                          {isCurrent
+                            ? `${messages.demo.activeOnPrefix}${localizedPlan.name}`
+                            : `${messages.demo.switchToPrefix}${localizedPlan.name}`}
                         </Button>
                       </CardContent>
                     </Card>
@@ -1719,21 +1743,22 @@ export function DemoWorkspace() {
               <Card>
                 <CardHeader>
                   <CardTitle>
-                    <h2>Invoice history</h2>
+                    <h2>{messages.demo.invoiceHistoryTitle}</h2>
                   </CardTitle>
                   <CardDescription>
-                    Sample Stripe invoices (production syncs via signed{" "}
-                    <code>/api/stripe/webhook</code> with idempotency ledger).
+                    {messages.demo.invoiceHistoryDescPrefix}
+                    <code>/api/stripe/webhook</code>
+                    {messages.demo.invoiceHistoryDescSuffix}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
                     <thead>
                       <tr className="border-b text-muted-foreground">
-                        <th className="py-2 pr-4 font-medium">Date</th>
-                        <th className="py-2 pr-4 font-medium">Description</th>
-                        <th className="py-2 pr-4 font-medium">Amount</th>
-                        <th className="py-2 text-right font-medium">Status</th>
+                        <th className="py-2 pr-4 font-medium">{messages.demo.colDate}</th>
+                        <th className="py-2 pr-4 font-medium">{messages.demo.colDescription}</th>
+                        <th className="py-2 pr-4 font-medium">{messages.demo.colAmount}</th>
+                        <th className="py-2 text-right font-medium">{messages.demo.colStatus}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -1745,7 +1770,9 @@ export function DemoWorkspace() {
                             {formatCents(invoice.amountCents)}
                           </td>
                           <td className="py-2.5 text-right text-emerald-700 capitalize dark:text-emerald-400">
-                            {invoice.status}
+                            {locale === "zh" && invoice.status === "paid"
+                              ? messages.billing.invoiceStatusPaid
+                              : invoice.status}
                           </td>
                         </tr>
                       ))}
@@ -1822,10 +1849,14 @@ function DemoUsageMeter({
   label,
   used,
   limit,
+  unlimitedLabel,
+  noCapLabel,
 }: {
   label: string;
   used: number;
   limit: number | null;
+  unlimitedLabel: string;
+  noCapLabel: string;
 }) {
   const exceeded = limit !== null && used >= limit;
   const pct = limit === null ? 0 : Math.min(100, Math.round((used / limit) * 100));
@@ -1840,7 +1871,7 @@ function DemoUsageMeter({
             exceeded ? "font-medium text-destructive" : "text-muted-foreground",
           )}
         >
-          {limit === null ? `${used} / Unlimited` : `${used} / ${limit}`}
+          {limit === null ? `${used} / ${unlimitedLabel}` : `${used} / ${limit}`}
         </span>
       </div>
       {limit !== null ? (
@@ -1851,7 +1882,7 @@ function DemoUsageMeter({
           />
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">No plan cap</p>
+        <p className="text-xs text-muted-foreground">{noCapLabel}</p>
       )}
     </div>
   );

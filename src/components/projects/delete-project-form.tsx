@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 
 import { FormAlert } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { deleteProjectAction } from "@/lib/projects/actions";
 import { INITIAL_PROJECT_FORM_STATE } from "@/lib/projects/form-state";
@@ -20,6 +21,7 @@ export function DeleteProjectForm({
     INITIAL_PROJECT_FORM_STATE,
   );
   const [isConfirming, setIsConfirming] = useState(false);
+  const { messages } = useLocale();
 
   return (
     <form action={formAction} className="space-y-3">
@@ -30,13 +32,16 @@ export function DeleteProjectForm({
       {isConfirming ? (
         <div className="space-y-3 rounded-lg border border-destructive/40 p-4">
           <p className="text-sm">
-            Delete <span className="font-medium">{projectName}</span>? This removes the project and
-            cannot be undone.
+            {messages.projects.deleteConfirmPrefix}
+            <span className="font-medium">{projectName}</span>
+            {messages.projects.deleteConfirmSuffix}
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" variant="destructive" disabled={isPending}>
-              {isPending ? "Deleting…" : `Yes, delete ${projectName}`}
+              {isPending
+                ? messages.common.deleting
+                : `${messages.projects.deleteYesPrefix}${projectName}`}
             </Button>
 
             <Button
@@ -45,13 +50,13 @@ export function DeleteProjectForm({
               disabled={isPending}
               onClick={() => setIsConfirming(false)}
             >
-              Cancel
+              {messages.common.cancel}
             </Button>
           </div>
         </div>
       ) : (
         <Button type="button" variant="destructive" onClick={() => setIsConfirming(true)}>
-          Delete project
+          {messages.projects.deleteBtn}
         </Button>
       )}
     </form>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { FieldError, FormAlert, fieldErrorId } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +23,7 @@ const PASSWORD_HINT_ID = "password-hint";
  */
 export function RegisterForm({ nextPath }: { nextPath: string }) {
   const [state, formAction, isPending] = useActionState(signUpAction, INITIAL_AUTH_FORM_STATE);
+  const { messages } = useLocale();
 
   const emailError = state.fieldErrors.email;
   const passwordError = state.fieldErrors.password;
@@ -38,7 +40,7 @@ export function RegisterForm({ nextPath }: { nextPath: string }) {
       <FormAlert state={state} />
 
       <div className="space-y-2">
-        <Label htmlFor="fullName">Name (optional)</Label>
+        <Label htmlFor="fullName">{messages.auth.nameOptionalLabel}</Label>
         <Input
           key={`fullName-${state.values.fullName}`}
           id="fullName"
@@ -53,7 +55,7 @@ export function RegisterForm({ nextPath }: { nextPath: string }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{messages.auth.emailLabel}</Label>
         <Input
           key={`email-${state.values.email}`}
           id="email"
@@ -69,7 +71,7 @@ export function RegisterForm({ nextPath }: { nextPath: string }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{messages.auth.passwordLabel}</Label>
         <Input
           id="password"
           name="password"
@@ -80,19 +82,20 @@ export function RegisterForm({ nextPath }: { nextPath: string }) {
           aria-describedby={passwordDescribedBy}
         />
         <p id={PASSWORD_HINT_ID} className="text-sm text-muted-foreground">
-          At least {PASSWORD_MIN_LENGTH} characters, including a letter and a number.
+          {messages.auth.passwordHintPrefix} {PASSWORD_MIN_LENGTH}{" "}
+          {messages.auth.passwordHintSuffix}
         </p>
         <FieldError id={fieldErrorId("password")} messages={passwordError} />
       </div>
 
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? "Creating account…" : "Create account"}
+        {isPending ? messages.auth.creatingAccountBtn : messages.common.createAccount}
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
+        {messages.auth.alreadyHaveAccount}{" "}
         <Link href="/login" className="font-medium text-foreground underline underline-offset-4">
-          Sign in
+          {messages.common.signIn}
         </Link>
       </p>
     </form>

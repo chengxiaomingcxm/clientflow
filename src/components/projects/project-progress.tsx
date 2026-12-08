@@ -1,3 +1,6 @@
+"use client";
+
+import { useLocale } from "@/components/i18n/locale-provider";
 import {
   Card,
   CardAction,
@@ -14,16 +17,17 @@ import type { ProjectProgress } from "@/lib/projects/progress";
  * 使用单一模板字符串渲染百分比，避免相邻双文本节点在浏览器自动翻译时出现更新不同步。
  */
 export function ProjectProgressCard({ progress }: { progress: ProjectProgress }) {
+  const { messages } = useLocale();
   const summary =
     progress.total === 0
-      ? "No tasks yet — add tasks to track completion."
-      : `${progress.completed} of ${progress.total} tasks completed`;
+      ? messages.projects.progressEmpty
+      : `${messages.projects.progressCompletedOfPrefix}${progress.completed}${messages.projects.progressCompletedOfMiddle}${progress.total}${messages.projects.progressCompletedOfSuffix}`;
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>Project progress</h2>
+          <h2>{messages.projects.progressTitle}</h2>
         </CardTitle>
         <CardDescription>{summary}</CardDescription>
         <CardAction>
@@ -34,7 +38,7 @@ export function ProjectProgressCard({ progress }: { progress: ProjectProgress })
       <CardContent>
         <div
           role="progressbar"
-          aria-label="Project progress"
+          aria-label={messages.projects.progressTitle}
           aria-valuenow={progress.percentage}
           aria-valuemin={0}
           aria-valuemax={100}

@@ -6,10 +6,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
 import { createClientAction } from "@/lib/clients/actions";
+import { getServerLocale } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "New client | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.clients.newMetaTitle };
+}
 
 /**
  * Create-client page (Phase 2).
@@ -28,27 +30,29 @@ export default async function NewClientPage() {
   redirect(buildLoginPath("/clients/new"));
 }
 
-function NewClientView() {
+async function NewClientView() {
+  const { messages } = await getServerLocale();
+
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">New client</h1>
-        <p className="text-muted-foreground">Add a person or a company you work with.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.clients.newTitle}</h1>
+        <p className="text-muted-foreground">{messages.clients.newSubtitle}</p>
       </header>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Client details</h2>
+            <h2>{messages.clients.detailsCardTitle}</h2>
           </CardTitle>
-          <CardDescription>Only the name is required.</CardDescription>
+          <CardDescription>{messages.clients.detailsCardDesc}</CardDescription>
         </CardHeader>
 
         <CardContent>
           <ClientForm
             action={createClientAction}
-            submitLabel="Create client"
-            pendingLabel="Creating…"
+            submitLabel={messages.clients.createSubmit}
+            pendingLabel={messages.common.creating}
             cancelHref="/clients"
           />
         </CardContent>

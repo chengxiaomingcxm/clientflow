@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { FieldError, FormAlert, fieldErrorId } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,9 +18,7 @@ import {
 import {
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_PRIORITIES,
-  TASK_PRIORITY_LABELS,
   TASK_STATUSES,
-  TASK_STATUS_LABELS,
 } from "@/lib/validation/tasks";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +55,7 @@ export function TaskForm({
     ...INITIAL_TASK_FORM_STATE,
     values: initialValues,
   });
+  const { messages } = useLocale();
 
   const { fieldErrors } = state;
   const projectError = fieldErrors.projectId;
@@ -72,7 +72,7 @@ export function TaskForm({
       <FormAlert state={state} />
 
       <div className="space-y-2">
-        <Label htmlFor="title">Task title</Label>
+        <Label htmlFor="title">{messages.tasks.formTitleLabel}</Label>
         <Input
           key={`title-${state.values.title}`}
           id="title"
@@ -88,7 +88,7 @@ export function TaskForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="projectId">Project</Label>
+        <Label htmlFor="projectId">{messages.tasks.formProjectLabel}</Label>
         <select
           key={`projectId-${state.values.projectId}`}
           id="projectId"
@@ -99,7 +99,7 @@ export function TaskForm({
           aria-invalid={projectError ? true : undefined}
           aria-describedby={projectError ? fieldErrorId("projectId") : undefined}
         >
-          <option value="">Select a project…</option>
+          <option value="">{messages.tasks.formSelectProjectOption}</option>
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.clientName ? `${project.name} (${project.clientName})` : project.name}
@@ -111,7 +111,7 @@ export function TaskForm({
 
       <div className="grid gap-6 sm:grid-cols-3">
         <div className="space-y-2">
-          <Label htmlFor="status">Status</Label>
+          <Label htmlFor="status">{messages.tasks.formStatusLabel}</Label>
           <select
             key={`status-${state.values.status}`}
             id="status"
@@ -124,7 +124,7 @@ export function TaskForm({
           >
             {TASK_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {TASK_STATUS_LABELS[status]}
+                {messages.taskStatus[status]}
               </option>
             ))}
           </select>
@@ -132,7 +132,7 @@ export function TaskForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="priority">Priority</Label>
+          <Label htmlFor="priority">{messages.tasks.formPriorityLabel}</Label>
           <select
             key={`priority-${state.values.priority}`}
             id="priority"
@@ -145,7 +145,7 @@ export function TaskForm({
           >
             {TASK_PRIORITIES.map((priority) => (
               <option key={priority} value={priority}>
-                {TASK_PRIORITY_LABELS[priority]}
+                {messages.taskPriority[priority]}
               </option>
             ))}
           </select>
@@ -153,7 +153,7 @@ export function TaskForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="dueDate">Due date</Label>
+          <Label htmlFor="dueDate">{messages.tasks.formDueDateLabel}</Label>
           <Input
             key={`dueDate-${state.values.dueDate}`}
             id="dueDate"
@@ -168,7 +168,7 @@ export function TaskForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
+        <Label htmlFor="description">{messages.tasks.formDescLabel}</Label>
         <Textarea
           key={`description-${state.values.description}`}
           id="description"
@@ -183,7 +183,8 @@ export function TaskForm({
           }
         />
         <p id="description-hint" className="text-sm text-muted-foreground">
-          Optional. Notes or acceptance criteria, up to {TASK_DESCRIPTION_MAX_LENGTH} characters.
+          {messages.tasks.formDescHintPrefix} {TASK_DESCRIPTION_MAX_LENGTH}{" "}
+          {messages.tasks.formDescHintSuffix}
         </p>
         <FieldError id={fieldErrorId("description")} messages={descriptionError} />
       </div>
@@ -194,7 +195,7 @@ export function TaskForm({
         </Button>
 
         <Link href={cancelHref} className={cn(buttonVariants({ variant: "outline" }))}>
-          Cancel
+          {messages.common.cancel}
         </Link>
       </div>
     </form>

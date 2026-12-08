@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { FieldError, FormAlert, fieldErrorId } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +20,7 @@ import { INITIAL_AUTH_FORM_STATE } from "@/lib/auth/form-state";
  */
 export function LoginForm({ nextPath }: { nextPath: string }) {
   const [state, formAction, isPending] = useActionState(signInAction, INITIAL_AUTH_FORM_STATE);
+  const { messages } = useLocale();
 
   const emailError = state.fieldErrors.email;
   const passwordError = state.fieldErrors.password;
@@ -31,7 +33,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       <FormAlert state={state} />
 
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{messages.auth.emailLabel}</Label>
         <Input
           // Remounts when the action returns a value, so React's post-action form
           // reset does not silently clear what the user typed.
@@ -49,7 +51,7 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{messages.auth.passwordLabel}</Label>
         <Input
           id="password"
           name="password"
@@ -63,13 +65,13 @@ export function LoginForm({ nextPath }: { nextPath: string }) {
       </div>
 
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? "Signing in…" : "Sign in"}
+        {isPending ? messages.auth.signingInBtn : messages.common.signIn}
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">
-        Need an account?{" "}
+        {messages.auth.needAccount}{" "}
         <Link href="/register" className="font-medium text-foreground underline underline-offset-4">
-          Create one
+          {messages.auth.createOne}
         </Link>
       </p>
     </form>

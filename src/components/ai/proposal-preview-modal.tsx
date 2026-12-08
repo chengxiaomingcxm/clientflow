@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   computePaymentMilestones,
@@ -44,6 +45,7 @@ export function ProposalPreviewModal({
   onDownload,
   onClose,
 }: ProposalPreviewModalProps) {
+  const { messages } = useLocale();
   const budget =
     typeof proposal.project.value === "number"
       ? proposal.project.value
@@ -195,7 +197,8 @@ export function ProposalPreviewModal({
                 {isZh ? "预计交付周期" : "Target Delivery Window"}
               </p>
               <p className="mt-1 font-semibold tabular-nums">
-                {proposal.project.startDate || "TBD"} &rarr; {proposal.project.dueDate || "TBD"}
+                {proposal.project.startDate || messages.common.tbd} &rarr;{" "}
+                {proposal.project.dueDate || messages.common.tbd}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {isZh
@@ -237,9 +240,9 @@ export function ProposalPreviewModal({
                     <tr key={`${task.title}-${idx}`}>
                       <td className="px-3 py-2 text-muted-foreground tabular-nums">{idx + 1}</td>
                       <td className="px-3 py-2 font-medium">{task.title}</td>
-                      <td className="px-3 py-2 capitalize">{task.priority}</td>
+                      <td className="px-3 py-2">{messages.taskPriority[task.priority]}</td>
                       <td className="px-3 py-2 text-right text-muted-foreground tabular-nums">
-                        {task.dueDate || "TBD"}
+                        {task.dueDate || messages.common.tbd}
                       </td>
                     </tr>
                   ))}

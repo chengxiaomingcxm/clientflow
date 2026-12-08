@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { FieldError, FormAlert, fieldErrorId } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -52,6 +53,7 @@ export function ClientForm({
     ...INITIAL_CLIENT_FORM_STATE,
     values: initialValues,
   });
+  const { messages } = useLocale();
 
   const { fieldErrors } = state;
   const nameError = fieldErrors.name;
@@ -69,7 +71,7 @@ export function ClientForm({
       <FormAlert state={state} />
 
       <div className="space-y-2">
-        <Label htmlFor="name">Client name</Label>
+        <Label htmlFor="name">{messages.clients.formNameLabel}</Label>
         <Input
           // Remounts when the action returns a value, so React's post-action form
           // reset does not silently clear what the user typed.
@@ -88,7 +90,7 @@ export function ClientForm({
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="company">Company</Label>
+          <Label htmlFor="company">{messages.clients.formCompanyLabel}</Label>
           <Input
             key={`company-${state.values.company}`}
             id="company"
@@ -103,7 +105,7 @@ export function ClientForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">{messages.clients.formEmailLabel}</Label>
           <Input
             key={`email-${state.values.email}`}
             id="email"
@@ -119,7 +121,7 @@ export function ClientForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="phone">Phone</Label>
+        <Label htmlFor="phone">{messages.clients.formPhoneLabel}</Label>
         <Input
           key={`phone-${state.values.phone}`}
           id="phone"
@@ -134,7 +136,7 @@ export function ClientForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor="notes">{messages.clients.formNotesLabel}</Label>
         <Textarea
           key={`notes-${state.values.notes}`}
           id="notes"
@@ -149,7 +151,8 @@ export function ClientForm({
           }
         />
         <p id="notes-hint" className="text-sm text-muted-foreground">
-          Optional. Anything worth remembering, up to {CLIENT_NOTES_MAX_LENGTH} characters.
+          {messages.clients.formNotesHintPrefix} {CLIENT_NOTES_MAX_LENGTH}{" "}
+          {messages.clients.formNotesHintSuffix}
         </p>
         <FieldError id={fieldErrorId("notes")} messages={notesError} />
       </div>
@@ -160,7 +163,7 @@ export function ClientForm({
         </Button>
 
         <Link href={cancelHref} className={cn(buttonVariants({ variant: "outline" }))}>
-          Cancel
+          {messages.common.cancel}
         </Link>
       </div>
     </form>

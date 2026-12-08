@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { FieldError, FormAlert, fieldErrorId } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,11 +15,7 @@ import {
   type ProjectFormState,
   type ProjectFormValues,
 } from "@/lib/projects/form-state";
-import {
-  PROJECT_DESCRIPTION_MAX_LENGTH,
-  PROJECT_STATUSES,
-  PROJECT_STATUS_LABELS,
-} from "@/lib/validation/projects";
+import { PROJECT_DESCRIPTION_MAX_LENGTH, PROJECT_STATUSES } from "@/lib/validation/projects";
 import { cn } from "@/lib/utils";
 
 export type ProjectClientOption = {
@@ -57,6 +54,7 @@ export function ProjectForm({
     ...INITIAL_PROJECT_FORM_STATE,
     values: initialValues,
   });
+  const { messages } = useLocale();
 
   const { fieldErrors } = state;
   const clientError = fieldErrors.clientId;
@@ -74,7 +72,7 @@ export function ProjectForm({
       <FormAlert state={state} />
 
       <div className="space-y-2">
-        <Label htmlFor="name">Project name</Label>
+        <Label htmlFor="name">{messages.projects.formNameLabel}</Label>
         <Input
           key={`name-${state.values.name}`}
           id="name"
@@ -91,7 +89,7 @@ export function ProjectForm({
 
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="clientId">Client</Label>
+          <Label htmlFor="clientId">{messages.projects.formClientLabel}</Label>
           <select
             key={`clientId-${state.values.clientId}`}
             id="clientId"
@@ -102,7 +100,7 @@ export function ProjectForm({
             aria-invalid={clientError ? true : undefined}
             aria-describedby={clientError ? fieldErrorId("clientId") : undefined}
           >
-            <option value="">Select a client…</option>
+            <option value="">{messages.projects.formSelectClientOption}</option>
             {clients.map((client) => (
               <option key={client.id} value={client.id}>
                 {client.company ? `${client.name} (${client.company})` : client.name}
@@ -113,7 +111,7 @@ export function ProjectForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="status">Status</Label>
+          <Label htmlFor="status">{messages.projects.formStatusLabel}</Label>
           <select
             key={`status-${state.values.status}`}
             id="status"
@@ -126,7 +124,7 @@ export function ProjectForm({
           >
             {PROJECT_STATUSES.map((status) => (
               <option key={status} value={status}>
-                {PROJECT_STATUS_LABELS[status]}
+                {messages.projectStatus[status]}
               </option>
             ))}
           </select>
@@ -136,7 +134,7 @@ export function ProjectForm({
 
       <div className="grid gap-6 sm:grid-cols-3">
         <div className="space-y-2">
-          <Label htmlFor="value">Value (USD)</Label>
+          <Label htmlFor="value">{messages.projects.formValueLabel}</Label>
           <Input
             key={`value-${state.values.value}`}
             id="value"
@@ -152,7 +150,7 @@ export function ProjectForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="startDate">Start date</Label>
+          <Label htmlFor="startDate">{messages.projects.formStartDateLabel}</Label>
           <Input
             key={`startDate-${state.values.startDate}`}
             id="startDate"
@@ -166,7 +164,7 @@ export function ProjectForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="dueDate">Due date</Label>
+          <Label htmlFor="dueDate">{messages.projects.formDueDateLabel}</Label>
           <Input
             key={`dueDate-${state.values.dueDate}`}
             id="dueDate"
@@ -181,7 +179,7 @@ export function ProjectForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">Description</Label>
+        <Label htmlFor="description">{messages.projects.formDescLabel}</Label>
         <Textarea
           key={`description-${state.values.description}`}
           id="description"
@@ -196,8 +194,8 @@ export function ProjectForm({
           }
         />
         <p id="description-hint" className="text-sm text-muted-foreground">
-          Optional. Scope, deliverables or milestones, up to {PROJECT_DESCRIPTION_MAX_LENGTH}{" "}
-          characters.
+          {messages.projects.formDescHintPrefix} {PROJECT_DESCRIPTION_MAX_LENGTH}{" "}
+          {messages.projects.formDescHintSuffix}
         </p>
         <FieldError id={fieldErrorId("description")} messages={descriptionError} />
       </div>
@@ -208,7 +206,7 @@ export function ProjectForm({
         </Button>
 
         <Link href={cancelHref} className={cn(buttonVariants({ variant: "outline" }))}>
-          Cancel
+          {messages.common.cancel}
         </Link>
       </div>
     </form>

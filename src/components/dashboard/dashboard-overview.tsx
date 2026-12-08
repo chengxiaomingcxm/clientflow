@@ -1,7 +1,10 @@
+"use client";
+
 import { CheckSquare, DollarSign, FolderKanban, Users } from "lucide-react";
 import Link from "next/link";
 
 import { RevenueAnalyticsCharts } from "@/components/dashboard/revenue-analytics-charts";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +25,7 @@ export function DashboardOverview({
   monthlySeries?: readonly MonthlyRevenuePoint[];
   analyticsProjects?: readonly AnalyticsProjectInput[];
 }) {
+  const { messages } = useLocale();
   const chartProjects =
     analyticsProjects ??
     metrics.recentProjects.map((project) => ({
@@ -32,35 +36,38 @@ export function DashboardOverview({
 
   return (
     <div className="space-y-8">
-      <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label={messages.dashboard.metricsLabel}
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         <KpiCard
-          label="Completed revenue"
+          label={messages.dashboard.completedRevenue}
           value={formatProjectValue(metrics.completedRevenue)}
-          hint={`Pipeline: ${formatProjectValue(metrics.pipelineValue)}`}
+          hint={`${messages.dashboard.pipelinePrefix} ${formatProjectValue(metrics.pipelineValue)}`}
           href="/projects?status=completed"
           icon={DollarSign}
           iconTone="bg-emerald-500/12 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300"
         />
         <KpiCard
-          label="Total clients"
+          label={messages.dashboard.totalClients}
           value={String(metrics.totalClients)}
-          hint="All active client records"
+          hint={messages.dashboard.allActiveClientsHint}
           href="/clients"
           icon={Users}
           iconTone="bg-sky-500/12 text-sky-600 dark:bg-sky-400/15 dark:text-sky-300"
         />
         <KpiCard
-          label="Active projects"
+          label={messages.dashboard.activeProjects}
           value={String(metrics.activeProjects)}
-          hint="Planning, in progress & on hold"
+          hint={messages.dashboard.activeProjectsHint}
           href="/projects"
           icon={FolderKanban}
           iconTone="bg-primary/12 text-primary"
         />
         <KpiCard
-          label="Open tasks"
+          label={messages.dashboard.openTasks}
           value={String(metrics.openTasks)}
-          hint="To do & in progress"
+          hint={messages.dashboard.openTasksHint}
           href="/tasks"
           icon={CheckSquare}
           iconTone="bg-amber-500/12 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300"
@@ -80,39 +87,36 @@ export function DashboardOverview({
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle>
-                <h2>Recent projects</h2>
+                <h2>{messages.dashboard.recentProjects}</h2>
               </CardTitle>
               <Link
                 href="/projects"
                 className="text-sm text-muted-foreground hover:text-foreground"
               >
-                View all
+                {messages.dashboard.viewAll}
               </Link>
             </div>
-            <CardDescription>Most recently updated client projects and progress.</CardDescription>
+            <CardDescription>{messages.dashboard.recentProjectsDesc}</CardDescription>
           </CardHeader>
 
           <CardContent>
             {metrics.recentProjects.length === 0 ? (
               <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">
-                  No projects yet. Create a client and add your first project to see progress and
-                  revenue here.
-                </p>
+                <p className="text-sm text-muted-foreground">{messages.dashboard.emptyProjects}</p>
                 <div className="flex flex-wrap gap-2">
                   <Link
                     href="/clients/new"
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
                   >
-                    New client
+                    {messages.dashboard.newClient}
                   </Link>
                   <Link href="/projects/new" className={cn(buttonVariants({ size: "sm" }))}>
-                    New project
+                    {messages.dashboard.newProject}
                   </Link>
                 </div>
               </div>
             ) : (
-              <ul aria-label="Recent projects" className="divide-y">
+              <ul aria-label={messages.dashboard.recentProjectsAria} className="divide-y">
                 {metrics.recentProjects.map((project) => (
                   <li key={project.id} className="space-y-2 py-3.5 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -139,8 +143,8 @@ export function DashboardOverview({
                         </span>
                         <p className="text-xs text-muted-foreground">
                           {project.progress.total === 0
-                            ? "No tasks"
-                            : `${project.progress.completed}/${project.progress.total} done`}
+                            ? messages.dashboard.noTasks
+                            : `${project.progress.completed}/${project.progress.total} ${messages.dashboard.doneSuffix}`}
                         </p>
                       </div>
                     </div>
@@ -170,23 +174,20 @@ export function DashboardOverview({
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle>
-                <h2>Upcoming deadlines</h2>
+                <h2>{messages.dashboard.upcomingDeadlines}</h2>
               </CardTitle>
               <Link href="/tasks" className="text-sm text-muted-foreground hover:text-foreground">
-                View tasks
+                {messages.dashboard.viewTasks}
               </Link>
             </div>
-            <CardDescription>Open projects and tasks ordered by due date.</CardDescription>
+            <CardDescription>{messages.dashboard.upcomingDeadlinesDesc}</CardDescription>
           </CardHeader>
 
           <CardContent>
             {metrics.upcomingDeadlines.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No upcoming deadlines. Add due dates to active projects or open tasks to track them
-                here.
-              </p>
+              <p className="text-sm text-muted-foreground">{messages.dashboard.emptyDeadlines}</p>
             ) : (
-              <ul aria-label="Upcoming deadlines" className="divide-y">
+              <ul aria-label={messages.dashboard.upcomingDeadlinesAria} className="divide-y">
                 {metrics.upcomingDeadlines.map((item) => (
                   <li key={item.id} className="py-3.5 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -199,7 +200,9 @@ export function DashboardOverview({
                             {item.title}
                           </Link>
                           <span className="rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                            {item.kind === "project" ? "Project" : "Task"}
+                            {item.kind === "project"
+                              ? messages.dashboard.kindProject
+                              : messages.dashboard.kindTask}
                           </span>
                         </div>
                         {item.subtitle ? (
@@ -215,7 +218,9 @@ export function DashboardOverview({
                             : "bg-muted/60 text-muted-foreground",
                         )}
                       >
-                        {item.isOverdue ? `Overdue · ${item.dueDate}` : `Due ${item.dueDate}`}
+                        {item.isOverdue
+                          ? `${messages.common.overduePrefix} ${item.dueDate}`
+                          : `${messages.common.duePrefix} ${item.dueDate}`}
                       </span>
                     </div>
                   </li>

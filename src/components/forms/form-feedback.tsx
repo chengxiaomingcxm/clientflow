@@ -1,3 +1,6 @@
+"use client";
+
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /**
@@ -26,6 +29,8 @@ export type FormAlertState = {
 };
 
 export function FormAlert({ state }: { state: FormAlertState }) {
+  const { messages } = useLocale();
+
   if (state.status === "idle" || !state.message) {
     return null;
   }
@@ -34,7 +39,9 @@ export function FormAlert({ state }: { state: FormAlertState }) {
 
   return (
     <Alert variant={isError ? "destructive" : "default"}>
-      <AlertTitle>{isError ? "Something went wrong" : "Please note"}</AlertTitle>
+      <AlertTitle>
+        {isError ? messages.common.somethingWentWrong : messages.common.pleaseNote}
+      </AlertTitle>
       <AlertDescription>{state.message}</AlertDescription>
     </Alert>
   );

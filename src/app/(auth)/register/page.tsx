@@ -6,10 +6,12 @@ import { RegisterForm } from "@/components/auth/register-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { firstSearchParam, resolveNextPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Create account | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.auth.registerMetaTitle };
+}
 
 /**
  * Registration page (Server Component).
@@ -21,7 +23,7 @@ export default async function RegisterPage(props: PageProps<"/register">) {
   const searchParams = await props.searchParams;
   const requestedNext = sanitizeNextPath(firstSearchParam(searchParams.next));
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   const configurationMessage =
     current.status === "not_configured" || current.status === "unavailable"
@@ -37,17 +39,15 @@ export default async function RegisterPage(props: PageProps<"/register">) {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1>Create your account</h1>
+          <h1>{messages.auth.registerTitle}</h1>
         </CardTitle>
-        <CardDescription>
-          Start tracking your clients, projects and tasks in one place.
-        </CardDescription>
+        <CardDescription>{messages.auth.registerDescription}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-6">
         {configurationMessage ? (
           <AuthNotice
-            title="Authentication is not available"
+            title={messages.auth.authUnavailableTitle}
             message={configurationMessage}
             variant={configurationIsError ? "destructive" : "default"}
           />

@@ -303,7 +303,7 @@ export function AiIntakeWorkbench({
       setDraft(createDraftFromProposal(result.proposal));
       setMeta(result.meta);
     } catch {
-      setErrorMessage("Could not analyze this brief right now. Please try again.");
+      setErrorMessage(messages.ai.analyzeRetryError);
     } finally {
       setIsAnalyzing(false);
       setAnalysisStage(0);
@@ -337,10 +337,7 @@ export function AiIntakeWorkbench({
       });
 
       if (!parsedByok.success) {
-        setErrorMessage(
-          parsedByok.error.issues[0]?.message ??
-            "Check your API key, HTTPS base URL, and model name.",
-        );
+        setErrorMessage(parsedByok.error.issues[0]?.message ?? messages.ai.analyzeConfigError);
         return;
       }
 
@@ -524,9 +521,7 @@ export function AiIntakeWorkbench({
     });
 
     if (!parsed.success) {
-      setErrorMessage(
-        parsed.error.issues[0]?.message ?? "Please review the highlighted fields before saving.",
-      );
+      setErrorMessage(parsed.error.issues[0]?.message ?? messages.ai.reviewFieldsError);
       return;
     }
 
@@ -571,7 +566,7 @@ export function AiIntakeWorkbench({
         </CardHeader>
         <CardContent>
           <form onSubmit={handleAnalyze} className="space-y-4">
-            <div className="flex flex-wrap gap-2" aria-label="Sample client briefs">
+            <div className="flex flex-wrap gap-2" aria-label={messages.ai.sampleBriefsAria}>
               {SAMPLE_BRIEFS.map((sample) => (
                 <Button
                   key={sample.id}
@@ -795,7 +790,11 @@ export function AiIntakeWorkbench({
       </Card>
 
       {draft && meta ? (
-        <form onSubmit={handleCommit} className="space-y-6" aria-label="AI intake proposal review">
+        <form
+          onSubmit={handleCommit}
+          className="space-y-6"
+          aria-label={messages.ai.proposalReviewAria}
+        >
           <Card>
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1325,7 +1324,7 @@ export function AiIntakeWorkbench({
                     size="sm"
                     onClick={() => handleRemoveTask(task.key)}
                     disabled={draft.tasks.length <= 1}
-                    aria-label={`Remove task ${index + 1}`}
+                    aria-label={`${messages.ai.removeTaskPrefix}${index + 1}`}
                   >
                     <Trash2 className="size-4" aria-hidden="true" />
                   </Button>

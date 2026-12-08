@@ -1,23 +1,28 @@
+"use client";
+
 import Link from "next/link";
 
+import { useLocale } from "@/components/i18n/locale-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 /** 任务 404 页面。 */
 export default function TaskNotFound() {
+  const { messages } = useLocale();
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1>Task not found</h1>
+          <h1>{messages.tasks.notFoundTitle}</h1>
         </CardTitle>
-        <CardDescription>That task does not exist or is not part of your account.</CardDescription>
+        <CardDescription>{messages.tasks.notFoundDesc}</CardDescription>
       </CardHeader>
 
       <CardContent>
         <Link href="/tasks" className={cn(buttonVariants())}>
-          Back to tasks
+          {messages.tasks.backToTasks}
         </Link>
       </CardContent>
     </Card>

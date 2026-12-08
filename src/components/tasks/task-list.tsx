@@ -1,10 +1,12 @@
+"use client";
+
 import Link from "next/link";
 
+import { useLocale } from "@/components/i18n/locale-provider";
 import { TaskPriorityBadge, TaskStatusBadge } from "@/components/tasks/task-badges";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { updateTaskStatusAction } from "@/lib/tasks/actions";
-import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS } from "@/lib/validation/tasks";
 import { cn } from "@/lib/utils";
 import type { TaskPriority, TaskStatus } from "@/types/database";
 
@@ -34,6 +36,8 @@ export function TaskList({
   activePriority?: TaskPriority;
   newTaskHref?: string;
 }) {
+  const { messages } = useLocale();
+
   if (tasks.length === 0) {
     return (
       <EmptyTasks
@@ -45,7 +49,7 @@ export function TaskList({
   }
 
   return (
-    <ul aria-label="Tasks" className="space-y-3">
+    <ul aria-label={messages.tasks.listAriaLabel} className="space-y-3">
       {tasks.map((task) => (
         <li key={task.id}>
           <TaskRow task={task} showProject={showProject} />
@@ -55,15 +59,12 @@ export function TaskList({
   );
 }
 
-function nextQuickStatus(status: TaskStatus): { status: TaskStatus; label: string } {
-  if (status === "done") {
-    return { status: "todo", label: "Reopen" };
-  }
-  return { status: "done", label: "Mark done" };
-}
-
 function TaskRow({ task, showProject }: { task: TaskListItem; showProject: boolean }) {
-  const quickAction = nextQuickStatus(task.status);
+  const { messages } = useLocale();
+  const quickAction =
+    task.status === "done"
+      ? { status: "todo" as const, label: messages.tasks.reopen }
+      : { status: "done" as const, label: messages.tasks.markDone };
 
   return (
     <Card size="sm">
@@ -95,7 +96,11 @@ function TaskRow({ task, showProject }: { task: TaskListItem; showProject: boole
               {showProject && task.projectName && task.dueDate ? (
                 <span aria-hidden="true">·</span>
               ) : null}
-              {task.dueDate ? <span>Due {task.dueDate}</span> : null}
+              {task.dueDate ? (
+                <span>
+                  {messages.common.duePrefix} {task.dueDate}
+                </span>
+              ) : null}
             </div>
           </div>
 
@@ -112,7 +117,7 @@ function TaskRow({ task, showProject }: { task: TaskListItem; showProject: boole
               href={`/tasks/${task.id}/edit`}
               className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
             >
-              Edit
+              {messages.common.edit}
             </Link>
           </div>
         </div>
@@ -130,29 +135,42 @@ export function EmptyTasks({
   activePriority?: TaskPriority;
   newTaskHref?: string;
 }) {
+  const { locale, messages } = useLocale();
+
   if (activeStatus || activePriority) {
-    const filterParts = [
-      activeStatus ? TASK_STATUS_LABELS[activeStatus].toLowerCase() : null,
-      activePriority ? `${TASK_PRIORITY_LABELS[activePriority].toLowerCase()} priority` : null,
-    ].filter(Boolean);
+    const statusText = activeStatus
+      ? locale === "zh"
+        ? messages.taskStatus[activeStatus]
+        : messages.taskStatus[activeStatus].toLowerCase()
+      : null;
+
+    const priorityText = activePriority
+      ? locale === "zh"
+        ? `${messages.taskPriority[activePriority]}${messages.tasks.emptyFilteredPrioritySuffix}`
+        : `${messages.taskPriority[activePriority].toLowerCase()}${messages.tasks.emptyFilteredPrioritySuffix}`
+      : null;
+
+    const filterParts = [statusText, priorityText].filter(Boolean);
 
     return (
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>No matching tasks</h2>
+            <h2>{messages.tasks.emptyFilteredTitle}</h2>
           </CardTitle>
           <CardDescription>
-            No {filterParts.join(", ")} tasks were found. Clear the filter or add a new task.
+            {messages.tasks.emptyFilteredPrefix}
+            {filterParts.join(locale === "zh" ? "、" : ", ")}
+            {messages.tasks.emptyFilteredSuffix}
           </CardDescription>
         </CardHeader>
 
         <CardContent className="flex flex-wrap items-center gap-3">
           <Link href="/tasks" className={cn(buttonVariants({ variant: "outline" }))}>
-            Show all tasks
+            {messages.tasks.showAllBtn}
           </Link>
           <Link href={newTaskHref} className={cn(buttonVariants())}>
-            New task
+            {messages.tasks.newTask}
           </Link>
         </CardContent>
       </Card>
@@ -163,16 +181,14 @@ export function EmptyTasks({
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>No tasks yet</h2>
+          <h2>{messages.tasks.emptyTitle}</h2>
         </CardTitle>
-        <CardDescription>
-          Break projects into actionable tasks to track deadlines and completion progress.
-        </CardDescription>
+        <CardDescription>{messages.tasks.emptyDesc}</CardDescription>
       </CardHeader>
 
       <CardContent>
         <Link href={newTaskHref} className={cn(buttonVariants())}>
-          Add your first task
+          {messages.tasks.emptyCta}
         </Link>
       </CardContent>
     </Card>

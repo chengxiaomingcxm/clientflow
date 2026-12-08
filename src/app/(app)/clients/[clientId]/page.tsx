@@ -10,12 +10,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
 import { getClientById } from "@/lib/clients/queries";
+import { getServerLocale } from "@/lib/i18n/server";
 import { listProjects } from "@/lib/projects/queries";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Client | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.clients.detailMetaTitle };
+}
 
 /**
  * Client detail page (Phase 2).
@@ -28,7 +30,7 @@ export const metadata: Metadata = {
 export default async function ClientDetailPage(props: PageProps<"/clients/[clientId]">) {
   const { clientId } = await props.params;
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   if (current.status !== "authenticated") {
     redirect(buildLoginPath(`/clients/${clientId}`));
@@ -43,9 +45,9 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
 
     return (
       <div className="space-y-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Client</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.clients.fallbackName}</h1>
         <AuthNotice
-          title="This client is unavailable"
+          title={messages.clients.singleUnavailableTitle}
           message={result.failure.message}
           variant="destructive"
         />
@@ -60,15 +62,15 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
     <div className="space-y-8">
       <div className="space-y-4">
         <Link href="/clients" className="text-sm text-muted-foreground hover:text-foreground">
-          {/* The arrow is decorative: it must not become part of the link's
-              accessible name, which the tests and screen readers rely on. */}
-          <span aria-hidden="true">←</span> Back to clients
+          <span aria-hidden="true">←</span> {messages.clients.backToClients}
         </Link>
 
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <h1 className="text-3xl font-semibold tracking-tight">{client.name}</h1>
-            <p className="text-muted-foreground">{client.company ?? "Client"}</p>
+            <p className="text-muted-foreground">
+              {client.company ?? messages.clients.fallbackName}
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -76,7 +78,7 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
               href={`/clients/${client.id}/edit`}
               className={cn(buttonVariants({ variant: "outline" }))}
             >
-              Edit client
+              {messages.clients.editClient}
             </Link>
 
             <DeleteClientForm clientId={client.id} clientName={client.name} />
@@ -87,32 +89,46 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Client information</h2>
+            <h2>{messages.clients.infoTitle}</h2>
           </CardTitle>
-          <CardDescription>Contact details recorded for this client.</CardDescription>
+          <CardDescription>{messages.clients.infoDesc}</CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-6">
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            <DetailItem label="Email" value={client.email} />
-            <DetailItem label="Phone" value={client.phone} />
-            <DetailItem label="Company" value={client.company} />
             <DetailItem
-              label="Added"
-              value={<time dateTime={client.createdAt}>{formatDate(client.createdAt)}</time>}
+              label={messages.clients.emailLabel}
+              value={client.email}
+              notProvidedLabel={messages.common.notProvided}
             />
             <DetailItem
-              label="Last updated"
+              label={messages.clients.phoneLabel}
+              value={client.phone}
+              notProvidedLabel={messages.common.notProvided}
+            />
+            <DetailItem
+              label={messages.clients.companyLabel}
+              value={client.company}
+              notProvidedLabel={messages.common.notProvided}
+            />
+            <DetailItem
+              label={messages.clients.addedLabel}
+              value={<time dateTime={client.createdAt}>{formatDate(client.createdAt)}</time>}
+              notProvidedLabel={messages.common.notProvided}
+            />
+            <DetailItem
+              label={messages.clients.updatedLabel}
               value={<time dateTime={client.updatedAt}>{formatDate(client.updatedAt)}</time>}
+              notProvidedLabel={messages.common.notProvided}
             />
           </dl>
 
           <div className="space-y-1">
-            <h3 className="text-sm font-medium">Notes</h3>
+            <h3 className="text-sm font-medium">{messages.clients.notesTitle}</h3>
             {client.notes ? (
               <p className="text-sm whitespace-pre-line text-muted-foreground">{client.notes}</p>
             ) : (
-              <p className="text-sm text-muted-foreground">No notes yet.</p>
+              <p className="text-sm text-muted-foreground">{messages.clients.noNotes}</p>
             )}
           </div>
         </CardContent>
@@ -122,16 +138,20 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 id="client-projects-heading" className="text-xl font-semibold tracking-tight">
-              Projects
+              {messages.clients.projectsTitle}
             </h2>
-            <p className="text-sm text-muted-foreground">Projects associated with {client.name}.</p>
+            <p className="text-sm text-muted-foreground">
+              {messages.clients.projectsDescPrefix}
+              {client.name}
+              {messages.clients.projectsDescSuffix}
+            </p>
           </div>
 
           <Link
             href={`/projects/new?clientId=${client.id}`}
             className={cn(buttonVariants({ variant: "outline" }))}
           >
-            New project
+            {messages.clients.newProject}
           </Link>
         </div>
 
@@ -143,7 +163,7 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
           />
         ) : (
           <AuthNotice
-            title="Projects are unavailable"
+            title={messages.clients.projectsUnavailableTitle}
             message={projectsResult.failure.message}
             variant="destructive"
           />
@@ -153,11 +173,19 @@ export default async function ClientDetailPage(props: PageProps<"/clients/[clien
   );
 }
 
-function DetailItem({ label, value }: { label: string; value: React.ReactNode }) {
+function DetailItem({
+  label,
+  value,
+  notProvidedLabel,
+}: {
+  label: string;
+  value: React.ReactNode;
+  notProvidedLabel: string;
+}) {
   return (
     <div className="space-y-1">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value ?? "Not provided"}</dd>
+      <dd className="text-sm font-medium">{value ?? notProvidedLabel}</dd>
     </div>
   );
 }

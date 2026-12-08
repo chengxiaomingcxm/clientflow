@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { FieldError, FormAlert, fieldErrorId } from "@/components/forms/form-feedback";
+import { useLocale } from "@/components/i18n/locale-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { TEAM_ROLE_LABELS } from "@/lib/auth/permissions";
 import { inviteMemberAction } from "@/lib/team/actions";
 import { INITIAL_INVITE_FORM_STATE } from "@/lib/team/form-state";
 import { ASSIGNABLE_ROLES } from "@/lib/validation/team";
@@ -27,6 +27,7 @@ export function InviteMemberForm({
     inviteMemberAction,
     INITIAL_INVITE_FORM_STATE,
   );
+  const { locale, messages } = useLocale();
 
   const emailError = state.fieldErrors.email;
   const fullNameError = state.fieldErrors.fullName;
@@ -36,11 +37,12 @@ export function InviteMemberForm({
     return (
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-dashed p-4">
         <p className="text-sm text-muted-foreground">
-          {seatLimitMessage ??
-            "Your current plan has reached its team seat limit. Upgrade in Billing & Plans to invite teammates."}
+          {locale === "zh"
+            ? messages.team.seatLimitFallback
+            : (seatLimitMessage ?? messages.team.seatLimitFallback)}
         </p>
         <Link href="/billing" className={cn(buttonVariants({ size: "sm" }))}>
-          Upgrade plan
+          {messages.team.upgradePlanBtn}
         </Link>
       </div>
     );
@@ -52,13 +54,13 @@ export function InviteMemberForm({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-2">
-          <Label htmlFor="invite-email">Email</Label>
+          <Label htmlFor="invite-email">{messages.team.emailLabel}</Label>
           <Input
             key={`email-${state.values.email}`}
             id="invite-email"
             name="email"
             type="email"
-            placeholder="teammate@agency.com"
+            placeholder={messages.team.emailPlaceholder}
             required
             defaultValue={state.values.email}
             aria-invalid={emailError ? true : undefined}
@@ -68,13 +70,13 @@ export function InviteMemberForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="invite-name">Name (optional)</Label>
+          <Label htmlFor="invite-name">{messages.team.nameOptionalLabel}</Label>
           <Input
             key={`fullName-${state.values.fullName}`}
             id="invite-name"
             name="fullName"
             type="text"
-            placeholder="Alex Morgan"
+            placeholder={messages.team.namePlaceholder}
             defaultValue={state.values.fullName}
             aria-invalid={fullNameError ? true : undefined}
             aria-describedby={fullNameError ? fieldErrorId("fullName") : undefined}
@@ -83,7 +85,7 @@ export function InviteMemberForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="invite-role">Role</Label>
+          <Label htmlFor="invite-role">{messages.team.roleLabel}</Label>
           <select
             key={`role-${state.values.role}`}
             id="invite-role"
@@ -95,7 +97,7 @@ export function InviteMemberForm({
           >
             {ASSIGNABLE_ROLES.map((role) => (
               <option key={role} value={role}>
-                {TEAM_ROLE_LABELS[role]}
+                {messages.teamRole[role]}
               </option>
             ))}
           </select>
@@ -104,7 +106,7 @@ export function InviteMemberForm({
       </div>
 
       <Button type="submit" disabled={isPending}>
-        {isPending ? "Sending invite…" : "Invite member"}
+        {isPending ? messages.team.sendingInviteBtn : messages.team.inviteMemberBtn}
       </Button>
     </form>
   );

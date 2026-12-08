@@ -6,16 +6,18 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
-import { SUBSCRIPTION_STATUS_LABELS, formatCents, getPlanDefinition } from "@/lib/billing/plans";
+import { formatCents, getPlanDefinition } from "@/lib/billing/plans";
 import { getUserSubscription, listBillingInvoices } from "@/lib/billing/queries";
 import { getStripeConfig } from "@/lib/billing/stripe";
 import { listClients } from "@/lib/clients/queries";
+import { getServerLocale } from "@/lib/i18n/server";
 import { listProjects } from "@/lib/projects/queries";
 import { listTeamMembers } from "@/lib/team/queries";
 
-export const metadata: Metadata = {
-  title: "Billing & Plans | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.billing.metaTitle };
+}
 
 /** 订阅套餐、用量配额与 Stripe 账单页。 */
 export default async function BillingPage(props: PageProps<"/billing">) {
@@ -24,7 +26,7 @@ export default async function BillingPage(props: PageProps<"/billing">) {
     ? searchParams.checkout[0]
     : searchParams.checkout;
 
-  const current = await getCurrentUser();
+  const [current, { locale, messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
   if (current.status !== "authenticated") {
     redirect(buildLoginPath("/billing"));
   }
@@ -39,6 +41,7 @@ export default async function BillingPage(props: PageProps<"/billing">) {
 
   const stripeConfig = getStripeConfig();
   const plan = getPlanDefinition(subscription.effectivePlan);
+  const localizedPlan = messages.plans[subscription.effectivePlan];
 
   const clientCount = clientsResult.ok ? clientsResult.clients.length : 0;
   const projectCount = projectsResult.ok ? projectsResult.projects.length : 0;
@@ -47,28 +50,21 @@ export default async function BillingPage(props: PageProps<"/billing">) {
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Billing &amp; Plans</h1>
-        <p className="text-muted-foreground">
-          Manage your subscription tier, plan usage quotas and Stripe invoice history.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.billing.title}</h1>
+        <p className="text-muted-foreground">{messages.billing.subtitle}</p>
       </header>
 
       {checkoutParam === "success" ? (
         <Alert>
-          <AlertTitle>Subscription checkout completed</AlertTitle>
-          <AlertDescription>
-            Thank you! Your Stripe payment succeeded and your plan entitlements sync automatically
-            via verified webhook.
-          </AlertDescription>
+          <AlertTitle>{messages.billing.checkoutSuccessTitle}</AlertTitle>
+          <AlertDescription>{messages.billing.checkoutSuccessDesc}</AlertDescription>
         </Alert>
       ) : null}
 
       {checkoutParam === "canceled" ? (
         <Alert>
-          <AlertTitle>Checkout canceled</AlertTitle>
-          <AlertDescription>
-            No changes were made to your subscription. You can upgrade anytime below.
-          </AlertDescription>
+          <AlertTitle>{messages.billing.checkoutCanceledTitle}</AlertTitle>
+          <AlertDescription>{messages.billing.checkoutCanceledDesc}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -77,23 +73,48 @@ export default async function BillingPage(props: PageProps<"/billing">) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle>
-                <h2>Current plan: {plan.name}</h2>
+                <h2>
+                  {messages.billing.currentPlanPrefix}
+                  {localizedPlan.name}
+                </h2>
               </CardTitle>
               <CardDescription>
-                Status: {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
+                {messages.billing.statusPrefix}
+                {messages.subscriptionStatus[subscription.status]}
                 {subscription.currentPeriodEnd
-                  ? ` · Renews ${subscription.currentPeriodEnd.slice(0, 10)}`
+                  ? `${messages.billing.renewsPrefix}${subscription.currentPeriodEnd.slice(0, 10)}`
                   : ""}
               </CardDescription>
             </div>
-            <span className="text-xl font-semibold tabular-nums">${plan.monthlyPriceUsd}/mo</span>
+            <span className="text-xl font-semibold tabular-nums">
+              ${plan.monthlyPriceUsd}
+              {messages.common.perMonthShort}
+            </span>
           </div>
         </CardHeader>
 
         <CardContent className="grid gap-4 sm:grid-cols-3">
-          <UsageMeter label="Clients" used={clientCount} limit={plan.limits.maxClients} />
-          <UsageMeter label="Projects" used={projectCount} limit={plan.limits.maxProjects} />
-          <UsageMeter label="Team seats" used={seatCount} limit={plan.limits.maxTeamMembers} />
+          <UsageMeter
+            label={messages.billing.clientsMeter}
+            used={clientCount}
+            limit={plan.limits.maxClients}
+            unlimitedLabel={messages.common.unlimited}
+            noCapLabel={messages.common.noPlanCap}
+          />
+          <UsageMeter
+            label={messages.billing.projectsMeter}
+            used={projectCount}
+            limit={plan.limits.maxProjects}
+            unlimitedLabel={messages.common.unlimited}
+            noCapLabel={messages.common.noPlanCap}
+          />
+          <UsageMeter
+            label={messages.billing.seatsMeter}
+            used={seatCount}
+            limit={plan.limits.maxTeamMembers}
+            unlimitedLabel={messages.common.unlimited}
+            noCapLabel={messages.common.noPlanCap}
+          />
         </CardContent>
       </Card>
 
@@ -107,28 +128,27 @@ export default async function BillingPage(props: PageProps<"/billing">) {
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Invoice history</h2>
+            <h2>{messages.billing.invoiceHistoryTitle}</h2>
           </CardTitle>
           <CardDescription>
-            Invoices synced automatically from Stripe <code>invoice.paid</code> webhooks.
+            {messages.billing.invoiceHistoryDescPrefix}
+            <code>invoice.paid</code>
+            {messages.billing.invoiceHistoryDescSuffix}
           </CardDescription>
         </CardHeader>
 
         <CardContent>
           {invoices.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No paid invoices yet. Invoices will appear here automatically once a Stripe
-              subscription payment completes.
-            </p>
+            <p className="text-sm text-muted-foreground">{messages.billing.emptyInvoices}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr className="border-b text-muted-foreground">
-                    <th className="py-2 pr-4 font-medium">Date</th>
-                    <th className="py-2 pr-4 font-medium">Amount</th>
-                    <th className="py-2 pr-4 font-medium">Status</th>
-                    <th className="py-2 text-right font-medium">Receipt</th>
+                    <th className="py-2 pr-4 font-medium">{messages.billing.colDate}</th>
+                    <th className="py-2 pr-4 font-medium">{messages.billing.colAmount}</th>
+                    <th className="py-2 pr-4 font-medium">{messages.billing.colStatus}</th>
+                    <th className="py-2 text-right font-medium">{messages.billing.colReceipt}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -138,7 +158,11 @@ export default async function BillingPage(props: PageProps<"/billing">) {
                       <td className="py-2.5 pr-4 font-medium tabular-nums">
                         {formatCents(invoice.amountPaidCents, invoice.currency)}
                       </td>
-                      <td className="py-2.5 pr-4 capitalize">{invoice.status}</td>
+                      <td className="py-2.5 pr-4 capitalize">
+                        {locale === "zh" && invoice.status === "paid"
+                          ? messages.billing.invoiceStatusPaid
+                          : invoice.status}
+                      </td>
                       <td className="py-2.5 text-right">
                         {invoice.hostedInvoiceUrl ? (
                           <a
@@ -147,7 +171,7 @@ export default async function BillingPage(props: PageProps<"/billing">) {
                             rel="noreferrer"
                             className="underline underline-offset-4 hover:text-foreground"
                           >
-                            View invoice
+                            {messages.billing.viewInvoice}
                           </a>
                         ) : (
                           <span className="text-muted-foreground">—</span>
@@ -165,7 +189,19 @@ export default async function BillingPage(props: PageProps<"/billing">) {
   );
 }
 
-function UsageMeter({ label, used, limit }: { label: string; used: number; limit: number | null }) {
+function UsageMeter({
+  label,
+  used,
+  limit,
+  unlimitedLabel,
+  noCapLabel,
+}: {
+  label: string;
+  used: number;
+  limit: number | null;
+  unlimitedLabel: string;
+  noCapLabel: string;
+}) {
   const percentage = limit === null ? 0 : Math.min(100, Math.round((used / limit) * 100));
 
   return (
@@ -173,7 +209,7 @@ function UsageMeter({ label, used, limit }: { label: string; used: number; limit
       <div className="flex items-baseline justify-between text-sm">
         <span className="font-medium">{label}</span>
         <span className="text-xs text-muted-foreground tabular-nums">
-          {limit === null ? `${used} / Unlimited` : `${used} / ${limit}`}
+          {limit === null ? `${used} / ${unlimitedLabel}` : `${used} / ${limit}`}
         </span>
       </div>
       {limit !== null ? (
@@ -184,7 +220,7 @@ function UsageMeter({ label, used, limit }: { label: string; used: number; limit
           />
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">No plan cap</p>
+        <p className="text-xs text-muted-foreground">{noCapLabel}</p>
       )}
     </div>
   );

@@ -9,14 +9,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
 import { listClients } from "@/lib/clients/queries";
+import { getServerLocale } from "@/lib/i18n/server";
 import { createProjectAction } from "@/lib/projects/actions";
 import { EMPTY_PROJECT_FORM_VALUES } from "@/lib/projects/form-state";
 import { isClientId } from "@/lib/validation/clients";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "New project | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.projects.newMetaTitle };
+}
 
 /** 新建项目页（Phase 3），支持通过 `?clientId=` 预选客户。 */
 export default async function NewProjectPage(props: PageProps<"/projects/new">) {
@@ -25,7 +27,7 @@ export default async function NewProjectPage(props: PageProps<"/projects/new">) 
     ? searchParams.clientId[0]
     : searchParams.clientId;
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   if (current.status !== "authenticated") {
     redirect(buildLoginPath("/projects/new"));
@@ -38,12 +40,12 @@ export default async function NewProjectPage(props: PageProps<"/projects/new">) 
       <div className="space-y-8">
         <div className="space-y-4">
           <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground">
-            <span aria-hidden="true">←</span> Back to projects
+            <span aria-hidden="true">←</span> {messages.projects.backToProjects}
           </Link>
-          <h1 className="text-3xl font-semibold tracking-tight">New project</h1>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.projects.newTitle}</h1>
         </div>
         <AuthNotice
-          title="Clients are unavailable"
+          title={messages.projects.clientsUnavailableTitle}
           message={clientsResult.failure.message}
           variant="destructive"
         />
@@ -63,14 +65,12 @@ export default async function NewProjectPage(props: PageProps<"/projects/new">) 
     <div className="space-y-8">
       <div className="space-y-4">
         <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground">
-          <span aria-hidden="true">←</span> Back to projects
+          <span aria-hidden="true">←</span> {messages.projects.backToProjects}
         </Link>
 
         <header className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">New project</h1>
-          <p className="text-muted-foreground">
-            Create a project for one of your clients. Tasks and progress tracking arrive in Phase 4.
-          </p>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.projects.newTitle}</h1>
+          <p className="text-muted-foreground">{messages.projects.newSubtitle}</p>
         </header>
       </div>
 
@@ -78,17 +78,14 @@ export default async function NewProjectPage(props: PageProps<"/projects/new">) 
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Add a client first</h2>
+              <h2>{messages.projects.addClientFirstTitle}</h2>
             </CardTitle>
-            <CardDescription>
-              Every project belongs to a client. Create your first client, then come back to add a
-              project.
-            </CardDescription>
+            <CardDescription>{messages.projects.addClientFirstDesc}</CardDescription>
           </CardHeader>
 
           <CardContent>
             <Link href="/clients/new" className={cn(buttonVariants())}>
-              Add your first client
+              {messages.projects.addFirstClientBtn}
             </Link>
           </CardContent>
         </Card>
@@ -96,12 +93,9 @@ export default async function NewProjectPage(props: PageProps<"/projects/new">) 
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Project details</h2>
+              <h2>{messages.projects.detailsCardTitle}</h2>
             </CardTitle>
-            <CardDescription>
-              Project name, client and status are required. Dates, value and description can be
-              updated at any time.
-            </CardDescription>
+            <CardDescription>{messages.projects.detailsCardDescNew}</CardDescription>
           </CardHeader>
 
           <CardContent>
@@ -112,8 +106,8 @@ export default async function NewProjectPage(props: PageProps<"/projects/new">) 
                 ...EMPTY_PROJECT_FORM_VALUES,
                 clientId: preselectedClientId,
               }}
-              submitLabel="Create project"
-              pendingLabel="Creating…"
+              submitLabel={messages.projects.createSubmit}
+              pendingLabel={messages.common.creating}
               cancelHref={preselectedClientId ? `/clients/${preselectedClientId}` : "/projects"}
             />
           </CardContent>

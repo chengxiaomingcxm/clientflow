@@ -11,15 +11,17 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 import { formatProjectValue } from "@/lib/projects/form-state";
 import { calculateProjectProgress } from "@/lib/projects/progress";
 import { getProjectById } from "@/lib/projects/queries";
 import { listTasks } from "@/lib/tasks/queries";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Project | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.projects.detailMetaTitle };
+}
 
 /**
  * 项目详情页（Phase 3）。
@@ -28,7 +30,7 @@ export const metadata: Metadata = {
 export default async function ProjectDetailPage(props: PageProps<"/projects/[projectId]">) {
   const { projectId } = await props.params;
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   if (current.status !== "authenticated") {
     redirect(buildLoginPath(`/projects/${projectId}`));
@@ -43,9 +45,9 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
 
     return (
       <div className="space-y-8">
-        <h1 className="text-3xl font-semibold tracking-tight">Project</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.projects.fallbackTitle}</h1>
         <AuthNotice
-          title="This project is unavailable"
+          title={messages.projects.singleUnavailableTitle}
           message={result.failure.message}
           variant="destructive"
         />
@@ -61,7 +63,7 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
     <div className="space-y-8">
       <div className="space-y-4">
         <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground">
-          <span aria-hidden="true">←</span> Back to projects
+          <span aria-hidden="true">←</span> {messages.projects.backToProjects}
         </Link>
 
         <header className="flex flex-wrap items-start justify-between gap-4">
@@ -71,12 +73,12 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
               <ProjectStatusBadge status={project.status} />
             </div>
             <p className="text-muted-foreground">
-              Client:{" "}
+              {messages.projects.clientPrefix}{" "}
               <Link
                 href={`/clients/${project.clientId}`}
                 className="underline underline-offset-4 hover:text-foreground"
               >
-                {project.clientName ?? "View client"}
+                {project.clientName ?? messages.projects.viewClient}
               </Link>
             </p>
           </div>
@@ -86,7 +88,7 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
               href={`/projects/${project.id}/edit`}
               className={cn(buttonVariants({ variant: "outline" }))}
             >
-              Edit project
+              {messages.projects.editProject}
             </Link>
 
             <DeleteProjectForm projectId={project.id} projectName={project.name} />
@@ -97,46 +99,65 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Project information</h2>
+            <h2>{messages.projects.infoTitle}</h2>
           </CardTitle>
-          <CardDescription>Scope, schedule and agreed value for this project.</CardDescription>
+          <CardDescription>{messages.projects.infoDesc}</CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-6">
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
             <DetailItem
-              label="Client"
+              label={messages.projects.clientLabel}
               value={
                 <Link
                   href={`/clients/${project.clientId}`}
                   className="underline underline-offset-4"
                 >
-                  {project.clientName ?? "View client"}
+                  {project.clientName ?? messages.projects.viewClient}
                 </Link>
               }
+              notProvidedLabel={messages.common.notProvided}
             />
-            <DetailItem label="Status" value={<ProjectStatusBadge status={project.status} />} />
-            <DetailItem label="Value" value={formatProjectValue(project.value)} />
-            <DetailItem label="Start date" value={project.startDate} />
-            <DetailItem label="Due date" value={project.dueDate} />
             <DetailItem
-              label="Created"
+              label={messages.projects.statusLabel}
+              value={<ProjectStatusBadge status={project.status} />}
+              notProvidedLabel={messages.common.notProvided}
+            />
+            <DetailItem
+              label={messages.projects.valueLabel}
+              value={formatProjectValue(project.value)}
+              notProvidedLabel={messages.common.notProvided}
+            />
+            <DetailItem
+              label={messages.projects.startDateLabel}
+              value={project.startDate}
+              notProvidedLabel={messages.common.notProvided}
+            />
+            <DetailItem
+              label={messages.projects.dueDateLabel}
+              value={project.dueDate}
+              notProvidedLabel={messages.common.notProvided}
+            />
+            <DetailItem
+              label={messages.projects.createdLabel}
               value={<time dateTime={project.createdAt}>{formatDate(project.createdAt)}</time>}
+              notProvidedLabel={messages.common.notProvided}
             />
             <DetailItem
-              label="Last updated"
+              label={messages.projects.updatedLabel}
               value={<time dateTime={project.updatedAt}>{formatDate(project.updatedAt)}</time>}
+              notProvidedLabel={messages.common.notProvided}
             />
           </dl>
 
           <div className="space-y-1">
-            <h3 className="text-sm font-medium">Description</h3>
+            <h3 className="text-sm font-medium">{messages.projects.descriptionTitle}</h3>
             {project.description ? (
               <p className="text-sm whitespace-pre-line text-muted-foreground">
                 {project.description}
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">No description yet.</p>
+              <p className="text-sm text-muted-foreground">{messages.projects.noDescription}</p>
             )}
           </div>
         </CardContent>
@@ -148,18 +169,16 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 id="project-tasks-heading" className="text-xl font-semibold tracking-tight">
-              Tasks
+              {messages.projects.tasksTitle}
             </h2>
-            <p className="text-sm text-muted-foreground">
-              Action items contributing to this project&apos;s completion progress.
-            </p>
+            <p className="text-sm text-muted-foreground">{messages.projects.tasksDesc}</p>
           </div>
 
           <Link
             href={`/tasks/new?projectId=${project.id}`}
             className={cn(buttonVariants({ variant: "outline" }))}
           >
-            New task
+            {messages.projects.newTask}
           </Link>
         </div>
 
@@ -171,7 +190,7 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
           />
         ) : (
           <AuthNotice
-            title="Tasks are unavailable"
+            title={messages.projects.tasksUnavailableTitle}
             message={tasksResult.failure.message}
             variant="destructive"
           />
@@ -181,11 +200,19 @@ export default async function ProjectDetailPage(props: PageProps<"/projects/[pro
   );
 }
 
-function DetailItem({ label, value }: { label: string; value: React.ReactNode }) {
+function DetailItem({
+  label,
+  value,
+  notProvidedLabel,
+}: {
+  label: string;
+  value: React.ReactNode;
+  notProvidedLabel: string;
+}) {
   return (
     <div className="space-y-1">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium">{value ?? "Not provided"}</dd>
+      <dd className="text-sm font-medium">{value ?? notProvidedLabel}</dd>
     </div>
   );
 }

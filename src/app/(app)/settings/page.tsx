@@ -6,11 +6,13 @@ import { ProfileForm } from "@/components/profile/profile-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 import { getOwnProfile } from "@/lib/profile/queries";
 
-export const metadata: Metadata = {
-  title: "Settings | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.settings.metaTitle };
+}
 
 /**
  * Phase 1 profile page.
@@ -26,8 +28,6 @@ export const metadata: Metadata = {
 export default async function SettingsPage() {
   const current = await getCurrentUser();
 
-  // Positive branch so the narrowing does not depend on `redirect()` returning
-  // `never`.
   if (current.status === "authenticated") {
     return <ProfileSettings user={current.user} />;
   }
@@ -36,30 +36,31 @@ export default async function SettingsPage() {
 }
 
 async function ProfileSettings({ user }: { user: AuthenticatedUser }) {
-  const profileResult = await getOwnProfile(user.id);
+  const [profileResult, { messages }] = await Promise.all([
+    getOwnProfile(user.id),
+    getServerLocale(),
+  ]);
 
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground">Your account details.</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{messages.settings.title}</h1>
+        <p className="text-muted-foreground">{messages.settings.subtitle}</p>
       </header>
 
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Profile</h2>
+            <h2>{messages.settings.profileTitle}</h2>
           </CardTitle>
-          <CardDescription>
-            The email address is managed by Supabase Auth and cannot be changed here.
-          </CardDescription>
+          <CardDescription>{messages.settings.profileDesc}</CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-6">
           {profileResult.ok ? (
             <>
               <dl className="space-y-1">
-                <dt className="text-sm text-muted-foreground">Email</dt>
+                <dt className="text-sm text-muted-foreground">{messages.settings.emailLabel}</dt>
                 <dd className="text-sm font-medium">{profileResult.profile.email}</dd>
               </dl>
 
@@ -67,7 +68,7 @@ async function ProfileSettings({ user }: { user: AuthenticatedUser }) {
             </>
           ) : (
             <AuthNotice
-              title="Profile is unavailable"
+              title={messages.settings.unavailableTitle}
               message={profileResult.failure.message}
               variant="destructive"
             />

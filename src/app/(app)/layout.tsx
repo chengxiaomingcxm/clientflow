@@ -9,15 +9,20 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { DEFAULT_AUTHENTICATED_PATH, buildLoginPath } from "@/lib/auth/redirect";
 import { PATHNAME_HEADER } from "@/lib/auth/request-path";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 
 /**
  * 受保护应用外壳（服务端鉴权边界 + B2B SaaS 侧边栏布局）。
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   if (current.status === "authenticated") {
-    return <AuthenticatedShell user={current.user}>{children}</AuthenticatedShell>;
+    return (
+      <AuthenticatedShell user={current.user} skipToMainLabel={messages.common.skipToMain}>
+        {children}
+      </AuthenticatedShell>
+    );
   }
 
   const headerList = await headers();
@@ -28,9 +33,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
 function AuthenticatedShell({
   user,
+  skipToMainLabel,
   children,
 }: {
   user: AuthenticatedUser;
+  skipToMainLabel: string;
   children: React.ReactNode;
 }) {
   return (
@@ -39,7 +46,7 @@ function AuthenticatedShell({
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-2 focus:ring-ring"
       >
-        Skip to main content
+        {skipToMainLabel}
       </a>
 
       {/* 桌面端左侧边栏 */}

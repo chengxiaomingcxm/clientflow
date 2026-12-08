@@ -258,7 +258,11 @@ export function RevenueAnalyticsCharts({
                       "group flex h-full flex-col items-center justify-end gap-1.5 rounded-md px-1 pt-2 transition-colors focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
                       isSelected ? "bg-muted/50" : "hover:bg-muted/30",
                     )}
-                    aria-label={`${isZh ? point.labelZh : point.labelEn} (${point.key}): pipeline ${formatChartCurrency(point.pipeline)}, revenue ${formatChartCurrency(point.revenue)}`}
+                    aria-label={
+                      isZh
+                        ? `${point.labelZh} (${point.key}): 在途管线 ${formatChartCurrency(point.pipeline)}, 已确认营收 ${formatChartCurrency(point.revenue)}`
+                        : `${point.labelEn} (${point.key}): pipeline ${formatChartCurrency(point.pipeline)}, revenue ${formatChartCurrency(point.revenue)}`
+                    }
                   >
                     <div className="flex h-34 w-full items-end justify-center gap-1 sm:gap-1.5">
                       <span

@@ -1,10 +1,12 @@
+"use client";
+
 import Link from "next/link";
 
+import { useLocale } from "@/components/i18n/locale-provider";
 import { ProjectStatusBadge } from "@/components/projects/project-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatProjectValue } from "@/lib/projects/form-state";
-import { PROJECT_STATUS_LABELS } from "@/lib/validation/projects";
 import { cn } from "@/lib/utils";
 import type { ProjectStatus } from "@/types/database";
 
@@ -19,7 +21,7 @@ export type ProjectListItem = {
 };
 
 /**
- * 项目列表与空状态展示组件（纯展示，无客户端 JS，可在 `/projects` 和 `/clients/[clientId]` 复用）。
+ * 项目列表与空状态展示组件（可在 `/projects` 和 `/clients/[clientId]` 复用）。
  */
 export function ProjectList({
   projects,
@@ -32,12 +34,14 @@ export function ProjectList({
   showClient?: boolean;
   newProjectHref?: string;
 }) {
+  const { messages } = useLocale();
+
   if (projects.length === 0) {
     return <EmptyProjects activeStatus={activeStatus} newProjectHref={newProjectHref} />;
   }
 
   return (
-    <ul aria-label="Projects" className="space-y-3">
+    <ul aria-label={messages.projects.listAriaLabel} className="space-y-3">
       {projects.map((project) => (
         <li key={project.id}>
           <ProjectRow project={project} showClient={showClient} />
@@ -48,6 +52,7 @@ export function ProjectList({
 }
 
 function ProjectRow({ project, showClient }: { project: ProjectListItem; showClient: boolean }) {
+  const { messages } = useLocale();
   const details: string[] = [];
 
   if (showClient && project.clientName) {
@@ -57,7 +62,7 @@ function ProjectRow({ project, showClient }: { project: ProjectListItem; showCli
   details.push(formatProjectValue(project.value));
 
   if (project.dueDate) {
-    details.push(`Due ${project.dueDate}`);
+    details.push(`${messages.common.duePrefix} ${project.dueDate}`);
   }
 
   return (
@@ -88,25 +93,33 @@ export function EmptyProjects({
   activeStatus?: ProjectStatus;
   newProjectHref?: string;
 }) {
+  const { locale, messages } = useLocale();
+
   if (activeStatus) {
+    const statusText =
+      locale === "zh"
+        ? messages.projectStatus[activeStatus]
+        : messages.projectStatus[activeStatus].toLowerCase();
+
     return (
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>No {PROJECT_STATUS_LABELS[activeStatus].toLowerCase()} projects</h2>
+            <h2>
+              {messages.projects.emptyFilteredPrefix}
+              {statusText}
+              {messages.projects.emptyFilteredSuffix}
+            </h2>
           </CardTitle>
-          <CardDescription>
-            No projects currently match this status filter. Clear the filter or create a new
-            project.
-          </CardDescription>
+          <CardDescription>{messages.projects.emptyFilteredDesc}</CardDescription>
         </CardHeader>
 
         <CardContent className="flex flex-wrap items-center gap-3">
           <Link href="/projects" className={cn(buttonVariants({ variant: "outline" }))}>
-            Show all projects
+            {messages.projects.showAllBtn}
           </Link>
           <Link href={newProjectHref} className={cn(buttonVariants())}>
-            New project
+            {messages.projects.newProject}
           </Link>
         </CardContent>
       </Card>
@@ -117,16 +130,14 @@ export function EmptyProjects({
     <Card>
       <CardHeader>
         <CardTitle>
-          <h2>No projects yet</h2>
+          <h2>{messages.projects.emptyTitle}</h2>
         </CardTitle>
-        <CardDescription>
-          Track deliverables, timelines, status and agreed value for each client project.
-        </CardDescription>
+        <CardDescription>{messages.projects.emptyDesc}</CardDescription>
       </CardHeader>
 
       <CardContent>
         <Link href={newProjectHref} className={cn(buttonVariants())}>
-          Add your first project
+          {messages.projects.emptyCta}
         </Link>
       </CardContent>
     </Card>

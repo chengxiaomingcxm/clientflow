@@ -8,11 +8,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
 import { listClients } from "@/lib/clients/queries";
+import { getServerLocale } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Clients | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.clients.metaTitle };
+}
 
 /**
  * Client list (Phase 2).
@@ -28,8 +30,6 @@ export const metadata: Metadata = {
 export default async function ClientsPage() {
   const current = await getCurrentUser();
 
-  // Positive branch so the narrowing does not depend on `redirect()` returning
-  // `never`.
   if (current.status === "authenticated") {
     return <ClientsView user={current.user} />;
   }
@@ -38,18 +38,18 @@ export default async function ClientsPage() {
 }
 
 async function ClientsView({ user }: { user: AuthenticatedUser }) {
-  const result = await listClients(user.id);
+  const [result, { messages }] = await Promise.all([listClients(user.id), getServerLocale()]);
 
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Clients</h1>
-          <p className="text-muted-foreground">The people and companies you work with.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.clients.title}</h1>
+          <p className="text-muted-foreground">{messages.clients.subtitle}</p>
         </div>
 
         <Link href="/clients/new" className={cn(buttonVariants())}>
-          New client
+          {messages.clients.newClient}
         </Link>
       </header>
 
@@ -57,7 +57,7 @@ async function ClientsView({ user }: { user: AuthenticatedUser }) {
         <ClientList clients={result.clients} />
       ) : (
         <AuthNotice
-          title="Clients are unavailable"
+          title={messages.clients.unavailableTitle}
           message={result.failure.message}
           variant="destructive"
         />

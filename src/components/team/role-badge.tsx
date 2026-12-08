@@ -1,4 +1,6 @@
-import { TEAM_ROLE_LABELS } from "@/lib/auth/permissions";
+"use client";
+
+import { useLocale } from "@/components/i18n/locale-provider";
 import { cn } from "@/lib/utils";
 import type { TeamRole } from "@/types/database";
 
@@ -14,6 +16,8 @@ const ROLE_STYLES: Record<TeamRole, string> = {
 };
 
 export function RoleBadge({ role, className }: { role: TeamRole; className?: string }) {
+  const { messages } = useLocale();
+
   return (
     <span
       className={cn(
@@ -22,7 +26,7 @@ export function RoleBadge({ role, className }: { role: TeamRole; className?: str
         className,
       )}
     >
-      {TEAM_ROLE_LABELS[role]}
+      {messages.teamRole[role]}
     </span>
   );
 }

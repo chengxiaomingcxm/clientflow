@@ -8,10 +8,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { describeConfirmError } from "@/lib/auth/confirm";
 import { firstSearchParam, resolveNextPath, sanitizeNextPath } from "@/lib/auth/redirect";
 import { getCurrentUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Sign in | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.auth.loginMetaTitle };
+}
 
 /**
  * Sign-in page (Server Component).
@@ -25,7 +27,7 @@ export default async function LoginPage(props: PageProps<"/login">) {
   const searchParams = await props.searchParams;
   const requestedNext = sanitizeNextPath(firstSearchParam(searchParams.next));
 
-  const current = await getCurrentUser();
+  const [current, { messages }] = await Promise.all([getCurrentUser(), getServerLocale()]);
 
   const configurationMessage =
     current.status === "not_configured" || current.status === "unavailable"
@@ -42,30 +44,34 @@ export default async function LoginPage(props: PageProps<"/login">) {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1>Sign in</h1>
+          <h1>{messages.auth.loginTitle}</h1>
         </CardTitle>
-        <CardDescription>Use the email address and password you registered with.</CardDescription>
+        <CardDescription>{messages.auth.loginDescription}</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-6">
         {configurationMessage ? (
           <AuthNotice
-            title="Authentication is not available"
+            title={messages.auth.authUnavailableTitle}
             message={configurationMessage}
             variant={configurationIsError ? "destructive" : "default"}
           />
         ) : null}
 
         {confirmMessage ? (
-          <AuthNotice title="Confirmation failed" message={confirmMessage} variant="destructive" />
+          <AuthNotice
+            title={messages.auth.confirmationFailedTitle}
+            message={confirmMessage}
+            variant="destructive"
+          />
         ) : null}
 
         <LoginForm nextPath={requestedNext ?? ""} />
 
         <p className="border-t pt-4 text-center text-sm text-muted-foreground">
-          Just exploring?{" "}
+          {messages.auth.justExploring}{" "}
           <Link href="/demo" className="font-medium text-foreground underline underline-offset-4">
-            Try the interactive demo
+            {messages.auth.tryInteractiveDemo}
           </Link>
         </p>
       </CardContent>

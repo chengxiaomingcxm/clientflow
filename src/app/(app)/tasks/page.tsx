@@ -7,21 +7,21 @@ import { TaskList } from "@/components/tasks/task-list";
 import { buttonVariants } from "@/components/ui/button";
 import { buildLoginPath } from "@/lib/auth/redirect";
 import { getCurrentUser, type AuthenticatedUser } from "@/lib/auth/user";
+import { getServerLocale } from "@/lib/i18n/server";
 import { listTasks } from "@/lib/tasks/queries";
 import {
   TASK_PRIORITIES,
-  TASK_PRIORITY_LABELS,
   TASK_STATUSES,
-  TASK_STATUS_LABELS,
   isTaskPriority,
   isTaskStatus,
 } from "@/lib/validation/tasks";
 import { cn } from "@/lib/utils";
 import type { TaskPriority, TaskStatus } from "@/types/database";
 
-export const metadata: Metadata = {
-  title: "Tasks | ClientFlow",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { messages } = await getServerLocale();
+  return { title: messages.tasks.metaTitle };
+}
 
 function buildTasksHref(filters: { status?: TaskStatus; priority?: TaskPriority }): string {
   const params = new URLSearchParams();
@@ -66,26 +66,32 @@ async function TasksView({
   activeStatus?: TaskStatus;
   activePriority?: TaskPriority;
 }) {
-  const result = await listTasks(user.id, { status: activeStatus, priority: activePriority });
+  const [result, { messages }] = await Promise.all([
+    listTasks(user.id, { status: activeStatus, priority: activePriority }),
+    getServerLocale(),
+  ]);
 
   return (
     <div className="space-y-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">Tasks</h1>
-          <p className="text-muted-foreground">
-            Track action items across all of your projects and update completion status.
-          </p>
+          <h1 className="text-3xl font-semibold tracking-tight">{messages.tasks.title}</h1>
+          <p className="text-muted-foreground">{messages.tasks.subtitle}</p>
         </div>
 
         <Link href="/tasks/new" className={cn(buttonVariants())}>
-          New task
+          {messages.tasks.newTask}
         </Link>
       </header>
 
       <div className="space-y-3">
-        <nav aria-label="Filter tasks by status" className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">Status:</span>
+        <nav
+          aria-label={messages.tasks.statusFilterAria}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="text-xs font-medium text-muted-foreground">
+            {messages.tasks.statusFilterLabel}
+          </span>
           <Link
             href={buildTasksHref({ priority: activePriority })}
             aria-current={activeStatus === undefined ? "page" : undefined}
@@ -96,7 +102,7 @@ async function TasksView({
               }),
             )}
           >
-            All
+            {messages.common.all}
           </Link>
           {TASK_STATUSES.map((status) => (
             <Link
@@ -110,13 +116,18 @@ async function TasksView({
                 }),
               )}
             >
-              {TASK_STATUS_LABELS[status]}
+              {messages.taskStatus[status]}
             </Link>
           ))}
         </nav>
 
-        <nav aria-label="Filter tasks by priority" className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-muted-foreground">Priority:</span>
+        <nav
+          aria-label={messages.tasks.priorityFilterAria}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="text-xs font-medium text-muted-foreground">
+            {messages.tasks.priorityFilterLabel}
+          </span>
           <Link
             href={buildTasksHref({ status: activeStatus })}
             aria-current={activePriority === undefined ? "page" : undefined}
@@ -127,7 +138,7 @@ async function TasksView({
               }),
             )}
           >
-            All
+            {messages.common.all}
           </Link>
           {TASK_PRIORITIES.map((priority) => (
             <Link
@@ -141,7 +152,7 @@ async function TasksView({
                 }),
               )}
             >
-              {TASK_PRIORITY_LABELS[priority]}
+              {messages.taskPriority[priority]}
             </Link>
           ))}
         </nav>
@@ -155,7 +166,7 @@ async function TasksView({
         />
       ) : (
         <AuthNotice
-          title="Tasks are unavailable"
+          title={messages.tasks.unavailableTitle}
           message={result.failure.message}
           variant="destructive"
         />
